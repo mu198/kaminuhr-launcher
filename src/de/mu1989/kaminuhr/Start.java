@@ -1,6 +1,7 @@
 package de.mu1989.kaminuhr;
 
 import android.app.AlertDialog;
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -133,7 +134,7 @@ public class Start extends MainActivity {
         personal.setTextColor(0x61FFE2BF);
         personal.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(px * .018f, dp(12)));
         personal.setPadding(dp(16), dp(10), dp(12), dp(6));
-        personal.setOnClickListener(v -> pinZeigen());
+        personal.setOnClickListener(v -> personalOeffnen());
         personalText();
         wurzel.addView(personal, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
         return wurzel;
@@ -294,6 +295,29 @@ public class Start extends MainActivity {
     private String eingabe = "";
     private TextView punkte, pinHinweis;
 
+    static final int TABLET_PIN = 41;
+
+    /** Hat das Tablet eine Bildschirmsperre, fragt Android dessen PIN ab; sonst die eigene PIN des Launchers. */
+    private boolean tabletGesperrt() {
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        return km != null && km.isDeviceSecure();
+    }
+
+    private void personalOeffnen() {
+        if (tabletGesperrt()) {
+            KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            @SuppressWarnings("deprecation")
+            Intent i = km.createConfirmDeviceCredentialIntent("Einstellungen fürs Personal", "Bitte die PIN des Tablets eingeben.");
+            if (i != null) { try { startActivityForResult(i, TABLET_PIN); return; } catch (Exception e) { } }
+        }
+        pinZeigen();
+    }
+
+    @Override protected void onActivityResult(int code, int ergebnis, Intent daten) {
+        super.onActivityResult(code, ergebnis, daten);
+        if (code == TABLET_PIN && ergebnis == RESULT_OK) haupt.post(this::einstellungenZeigen);
+    }
+
     private void pinZeigen() {
         if (pin == null) {
             LinearLayout l = new LinearLayout(this);
@@ -395,7 +419,7 @@ public class Start extends MainActivity {
         l.addView(auto);
         l.addView(aktion("Ort für das Wetter", () -> { zeige(einst, false); kachelnBauen(); web.evaluateJavascript("try{ortWaehlen()}catch(e){}", null); }));
         l.addView(aktion("Musik-Anzeige erlauben (Zugriff auf Benachrichtigungen)", () -> starte(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        l.addView(aktion("PIN ändern", this::pinAendern));
+        if (!tabletGesperrt()) l.addView(aktion("PIN ändern (gilt nur, solange das Tablet keine eigene Bildschirmsperre hat)", this::pinAendern));
         l.addView(aktion("Alle Apps", this::alleApps));
         l.addView(aktion("Android-Einstellungen", () -> starte(new Intent(Settings.ACTION_SETTINGS))));
         l.addView(aktion("Anderen Startbildschirm wählen", () -> starte(new Intent(Settings.ACTION_HOME_SETTINGS))));

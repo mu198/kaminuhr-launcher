@@ -6,7 +6,7 @@ Ein ruhiger Startbildschirm (Launcher) für Android-Tablets in Senioreneinrichtu
 - Unten bis zu vier große Kacheln, zum Beispiel das eingebaute Radio, Musik, Fotos
 - „Mehr“ führt zu einer zweiten Seite mit bis zu zwölf weiteren Apps (Mediatheken, Spiele …). Nach fünf Minuten ohne Berührung geht es von selbst zurück zum Kamin.
 - Neu installierte Apps erscheinen von selbst auf Seite 2, gelöschte verschwinden (abschaltbar)
-- Unten rechts „Personal“: mit PIN (anfangs **1234**, bitte gleich ändern) zu den Einstellungen. Dort legt das Personal fest, welche App auf Seite 1, auf Seite 2 oder gar nicht erscheint, vergibt Namen, ändert die Reihenfolge, wählt den Ort fürs Wetter, sucht nach Updates und erreicht alle Apps und die Android-Einstellungen.
+- Unten rechts „Personal“: mit der PIN des Tablets (Bildschirmsperre) zu den Einstellungen. Hat das Tablet keine Bildschirmsperre, gilt eine eigene PIN (anfangs **1234**, bitte gleich ändern). Dort legt das Personal fest, welche App auf Seite 1, auf Seite 2 oder gar nicht erscheint, vergibt Namen, ändert die Reihenfolge, wählt den Ort fürs Wetter, sucht nach Updates und erreicht alle Apps und die Android-Einstellungen.
 - Ruhig: keine Töne, kein Blinken, Fenster blenden sanft ein
 
 Die Kaminuhr selbst (normale App, Bildschirmschoner, Live-Hintergrund) bleibt eine eigene App. Kaminuhr, Kaminuhr Heim und Kaminuhr Launcher lassen sich nebeneinander installieren.
@@ -15,7 +15,7 @@ Die Kaminuhr selbst (normale App, Bildschirmschoner, Live-Hintergrund) bleibt ei
 
 1. APK aus den [Releases](../../releases) installieren.
 2. Home-Taste drücken und „Kaminuhr Launcher“ als Standard wählen (oder Einstellungen › Apps › Standard-Apps › Startbildschirm).
-3. Unten rechts „Personal“ antippen, PIN 1234 eingeben und gleich ändern.
+3. Unten rechts „Personal“ antippen und die PIN des Tablets eingeben. Ohne Bildschirmsperre gilt die eigene PIN 1234, bitte gleich ändern.
 
 Mindestens Android 7.1 (API 25).
 
