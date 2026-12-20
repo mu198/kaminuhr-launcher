@@ -231,7 +231,8 @@ public class Start extends MainActivity {
         s.addState(new int[] { android.R.attr.state_pressed }, a);
         s.addState(new int[] {}, n);
         k.setBackground(s);
-        float bezug = hoch ? getResources().getDisplayMetrics().widthPixels * .13f : px * .13f;
+        // Symbol deutlich kleiner als die Kachel: hoechstens 72 dp, die Schrift bleibt gross
+        float bezug = Math.min(hoch ? getResources().getDisplayMetrics().widthPixels * .085f : px * .085f, dp(72));
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(bild);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
