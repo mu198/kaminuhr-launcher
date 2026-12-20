@@ -1,0 +1,2334 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaminfeuer</title>
+<style>
+  :root { --glow: 0.6; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #140c08; cursor: none; user-select: none; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; }
+  .raum { position: fixed; inset: 0;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 60px),
+      linear-gradient(180deg, #2a1a12 0%, #3a2418 62%, #23160f 62.2%, #1b110b 100%); }
+  .licht { position: fixed; inset: 0; pointer-events: none; will-change: opacity;
+    background: radial-gradient(55% 55% at 50% 80%, rgba(255,140,50,0.40) 0%, rgba(255,110,40,0) 70%); }
+  .fenster { position: absolute; left: 6vw; top: 16vh; width: 12vw; height: 32vh; border: 1.1vw solid #4a2e1e;
+    border-radius: 8px; background: linear-gradient(180deg, #0b1a2c, #1c3046); overflow: hidden; box-shadow: 0 0 0 4px #2a1a12 inset; }
+  .fenster::before, .fenster::after { content: ""; position: absolute; background: #4a2e1e; z-index: 1; }
+  .fenster::before { left: 50%; top: 0; bottom: 0; width: 0.8vw; transform: translateX(-50%); }
+  .fenster::after { top: 50%; left: 0; right: 0; height: 0.8vw; transform: translateY(-50%); }
+  #schnee { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .uhr { position: absolute; top: 5vh; left: 0; right: 0; text-align: center; color: #ffe2bf;
+    text-shadow: 0 0 24px rgba(255,150,60,0.55); }
+  .uhr .zeit { font-size: 12vh; font-weight: 400; letter-spacing: 0.04em; line-height: 1; }
+  .uhr .tageszeit { font-size: 3.6vh; font-weight: 600; margin-top: .5vh; }
+  .uhr .datum { font-size: 2.6vh; opacity: 0.95; margin-top: .4vh; }
+  .uhr .info { font-size: 2vh; opacity: 0.9; margin-top: 0.4vh; }
+  .uhr .anlass { margin-top: .2vh; font-weight: 600; }
+  .uhr .anlass:empty { display: none; }
+  .temp { position: absolute; right: 3vw; top: 4vh; z-index: 3; text-align: right; color: #fff8ec; text-shadow: 0 2px 12px rgba(0,0,0,.55), 0 0 3px rgba(0,0,0,.4); }
+  .temp .grad { font-size: 10vh; font-weight: 400; line-height: 1; }
+  .temp .lage { font-size: 3vh; opacity: .95; }
+  body:not(.draussen) .temp { left: 6vw; right: auto; top: 3vh; text-align: left; }
+  body:not(.draussen) .temp .grad { font-size: 7vh; }
+  body:not(.draussen) .fenster { top: 22vh; }
+  .uhr .k100 { font-style: italic; opacity: 0.85; font-size: 1.9vh; }
+  .schein.gross { background: radial-gradient(circle, rgba(255,170,60,.5), rgba(255,130,30,.15) 45%, rgba(255,110,20,0) 70%); animation-duration: .7s; }
+  .flackerLicht .lichter { animation: kschein .5s ease-in-out infinite alternate; }
+  body.vorschau, body.start { cursor: auto; }
+  body.start .temp { cursor: default; }
+  /* Startbildschirm: Szene hat nur ~60 % der Hoehe, Schrift darum relativ groesser; Spruchzeilen entfallen */
+  body.start .uhr { top: 3vh; }
+  body.start .uhr .zeit { font-size: 15vh; }
+  body.start .uhr .tageszeit { font-size: 4.6vh; }
+  body.start .uhr .datum { font-size: 3.6vh; }
+  body.start .kamin { width: min(40vw, 70vh); }
+  body.start .uhr .info { font-size: 3.6vh; }
+  body.start .uhr .k100, body.start #regel { display: none; }
+  body.start .temp .grad { font-size: 14vh; } body.start .temp .lage { font-size: 4.4vh; }
+  body.start:not(.draussen) .temp .grad { font-size: 11vh; }
+  body.start #radioKnopf, body.start #updateHinweis, body.start #sperrKnopf, body.start #musikErlauben { display: none !important; }
+  body.start #musik, body.start.musikAn #musik { left: max(2vw, env(safe-area-inset-left, 0px)); padding: 1.6vh 2vh 1.6vh 1.6vh; border-radius: 2.4vh; gap: 2vh; max-width: max(40vw, min(92vw, 300px)); }
+  body.start #mBild { width: 14vh; height: 14vh; }
+  body.start #mTitel { font-size: 3.8vh; } body.start #mKuenstler { font-size: 3vh; } body.start #mApp { font-size: 2.3vh; }
+  body.start .mTasten button { width: 7.6vh; height: 7.6vh; } body.start .mTasten svg { width: 3.8vh; height: 3.8vh; }
+  body.hintergrund .uhr, body.hintergrund .temp, body.hintergrund #musik, body.hintergrund #musikErlauben, body.hintergrund #ortDialog { display: none !important; }
+  #ortHintergrund[hidden], #ortUpdate[hidden], #updateHinweis[hidden] { display: none; }
+  #sperrKnopf { position: fixed; right: max(2vw, env(safe-area-inset-right, 0px)); bottom: max(3vh, env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 1vh;
+    font: 600 2.2vh system-ui, sans-serif; color: #fff3e2; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.25); border-radius: 1.6vh; padding: 1.2vh 1.8vh; cursor: pointer; }
+  #sperrKnopf[hidden] { display: none; }
+  #sperrKnopf svg { width: 3vh; height: 3vh; fill: #ffd27a; }
+  body.hintergrund #sperrKnopf { display: none !important; }
+  #updateHinweis { position: fixed; right: 2vw; bottom: 11vh; z-index: 6; font: 1.9vh system-ui, sans-serif; color: #1a1008; background: #ffd27a; border: 0; border-radius: 1vh; padding: 1vh 1.6vh; cursor: pointer; }
+  body.hintergrund #updateHinweis { display: none !important; }
+  .temp { cursor: pointer; }
+  #ortDialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(560px, 90vw); background: rgba(24,14,8,.95); color: #ffe9cc;
+    border: 1px solid rgba(255,226,191,.3); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; font: 20px system-ui, sans-serif; cursor: auto; }
+  #ortDialog[hidden] { display: none; }
+  .ortZeile { display: flex; gap: 8px; }
+  #ortDialog input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #7a4a2a; background: #2a1810; color: #fff3e2; }
+  #ortDialog button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #7a4a2a; background: #4a2c18; color: #ffe2bf; cursor: pointer; }
+  #ortListe { display: flex; flex-direction: column; gap: 6px; }
+  #ortListe button { text-align: left; }
+  #musik { position: fixed; left: max(2vw, env(safe-area-inset-left, 0px)); bottom: max(3vh, env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 1.6vh;
+    background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.18); border-radius: 1.6vh; padding: 1.2vh 1.6vh 1.2vh 1.2vh; max-width: min(46vw, 70vh); color: #fff3e2; }
+  #musik[hidden], #musikErlauben[hidden], #radioWahl[hidden], #radioKnopf[hidden] { display: none; }
+  #radioKnopf { position: fixed; left: max(2vw, env(safe-area-inset-left, 0px)); bottom: max(3vh, env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 1vh;
+    font: 600 2.4vh system-ui, sans-serif; color: #fff3e2; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.25); border-radius: 1.6vh; padding: 1.4vh 2.2vh; cursor: pointer; }
+  #radioKnopf svg { width: 3.4vh; height: 3.4vh; fill: #ffd27a; }
+  #radioWahl { position: fixed; inset: 6vh 6vw; z-index: 21; background: rgba(24,14,8,.96); color: #ffe9cc; border: 1px solid rgba(255,226,191,.3); border-radius: 2vh; padding: 2.4vh; display: flex; flex-direction: column; gap: 2vh; cursor: auto; }
+  .rwKopf { display: flex; justify-content: space-between; align-items: center; font: 600 3.4vh system-ui, sans-serif; }
+  .rwKopf button { font: 2.4vh system-ui, sans-serif; padding: 1.2vh 2vh; border-radius: 1vh; border: 1px solid #7a4a2a; background: #4a2c18; color: #ffe2bf; cursor: pointer; }
+  #radioSender { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34vh), 1fr)); gap: 1.6vh; overflow: auto; }
+  .sender { display: flex; align-items: center; gap: 1.6vh; text-align: left; padding: 1.6vh; border-radius: 1.4vh; border: 2px solid transparent; background: #3a2418; color: #fff3e2; cursor: pointer; font: 2.6vh system-ui, sans-serif; }
+  .sender.an { border-color: #ffd27a; background: #5a3a1e; }
+  .sender .kreis { flex: none; width: 7vh; height: 7vh; border-radius: 50%; display: grid; place-items: center; font: 700 2.4vh system-ui, sans-serif; color: #fff; }
+  .sender small { display: block; font-size: 1.9vh; opacity: .75; margin-top: .3vh; }
+  body.hintergrund #radioKnopf, body.hintergrund #radioWahl { display: none !important; }
+  /* Radio-Knopf bleibt sichtbar: laeuft Musik, sitzt er links, die Musik-Karte rechts daneben */
+  body.musikAn #musik { left: calc(max(2vw, env(safe-area-inset-left, 0px)) + 15vh); max-width: min(46vw, 64vh); }
+  body.musikAn #radioKnopf { flex-direction: column; gap: .4vh; padding: 1.2vh 1.4vh; font-size: 1.8vh; width: 13vh; justify-content: center; }
+  #mBild[hidden] { display: none; }
+  #mBild { width: 9vh; height: 9vh; border-radius: 1vh; object-fit: cover; background: #3a2418; flex: none; }
+  .mText { min-width: 0; display: flex; flex-direction: column; gap: .3vh; }
+  #mTitel { font-size: 2.3vh; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mKuenstler { font-size: 1.9vh; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mApp { font-size: 1.5vh; opacity: .6; text-transform: uppercase; letter-spacing: .08em; }
+  .mTasten { display: flex; gap: .6vh; flex: none; }
+  .mTasten button { width: 5.4vh; height: 5.4vh; border-radius: 50%; border: 0; background: rgba(255,226,191,.14); display: grid; place-items: center; padding: 0; cursor: pointer; }
+  .mTasten button:focus-visible { outline: 2px solid #ffb050; }
+  .mTasten svg { width: 2.8vh; height: 2.8vh; fill: #fff3e2; }
+  #musik.pause #mBild { opacity: .6; }
+  #mLaut { height: .7vh; min-height: 4px; border-radius: 1vh; background: rgba(255,226,191,.2); margin-top: .6vh; overflow: hidden; }
+  #mLaut[hidden] { display: none; }
+  #mLautFill { display: block; height: 100%; width: 0; background: #ffd27a; transition: width .2s; }
+  #musikErlauben { position: fixed; left: 2vw; bottom: 12vh; z-index: 5; font: 1.9vh system-ui, sans-serif; color: #ffe2bf; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.25); border-radius: 1vh; padding: 1vh 1.4vh; }
+  body.vorschau #musik { bottom: calc(8px + 56px + env(safe-area-inset-bottom, 0px)); }
+  body.draussen .kamin, body.draussen .baum, body.draussen .boden-glanz, body.draussen .licht { display: none; }
+  body.draussen .fenster { left: 0; top: 0; width: 100vw; height: 100vh; border: 0; border-radius: 0; box-shadow: none; transform: none; }
+  body.draussen .fenster::before, body.draussen .fenster::after { display: none; }
+  body.draussen .uhr { color: #fffaf2; text-shadow: 0 2px 16px rgba(0,0,0,.7), 0 0 4px rgba(0,0,0,.6), 0 0 1px rgba(0,0,0,.8); z-index: 2; }
+  .uhr { text-shadow: 0 2px 16px rgba(0,0,0,.6), 0 0 3px rgba(0,0,0,.5); }
+  body.draussen .uhr .datum, body.draussen .uhr .info { opacity: .95; }
+  #leiste { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 9; display: flex; flex-direction: column; gap: 5px;
+    background: rgba(20,12,8,.85); padding: 6px; border-radius: 10px; max-width: min(240px, calc(100vw - 24px)); }
+  #leiste.zu > :not(#vAuf) { display: none; }
+  #leiste select, #leiste button { font: 13px system-ui, sans-serif; background: #3a2418; color: #ffe2bf; border: 1px solid #7a4a2a; border-radius: 6px; padding: 5px 7px; min-height: 32px; }
+  #leiste button:focus-visible, #leiste select:focus-visible { outline: 2px solid #ffb050; outline-offset: 1px; }
+  /* Kamin: alles in einem Rahmen mit festem Seitenverhaeltnis, Inhalt skaliert mit */
+  .kamin { position: absolute; left: 50%; bottom: 4vh; width: min(48vw, 84vh); aspect-ratio: 1000 / 720; transform: translateX(-50%); }
+  .kamin svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #feuer { position: absolute; left: 27%; top: 44.444%; width: 46%; height: 51.389%;
+    clip-path: inset(0 round 50% 50% 0 0 / 27% 27% 0 0); }
+  .glimm { opacity: .6; }
+  #glut { position: absolute; left: 26%; width: 48%; top: 82%; height: 16%; pointer-events: none; will-change: opacity;
+    background: radial-gradient(ellipse at 50% 60%, rgba(255,150,50,.5), rgba(255,90,20,.18) 45%, rgba(255,80,10,0) 70%); }
+  #hinten, #vorne, .baum { will-change: transform; }
+  .flamme { position: absolute; width: 1.5%; height: 4.2%; transform-origin: 50% 90%; margin-left: -0.75%; margin-top: -4%;
+    border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; will-change: transform;
+    background: radial-gradient(ellipse at 50% 72%, #fffbe8 0 16%, #ffe08a 30%, #ffa63a 55%, rgba(255,120,0,0) 72%);
+    animation: kflackern 0.9s ease-in-out infinite alternate; }
+  .schein { position: absolute; width: 8%; height: 11%; margin-left: -4%; margin-top: -8.5%; border-radius: 50%; pointer-events: none; will-change: opacity;
+    background: radial-gradient(circle, rgba(255,216,144,.45), rgba(255,176,80,.12) 40%, rgba(255,144,48,0) 70%);
+    animation: kschein 1.3s ease-in-out infinite alternate; }
+  @keyframes kflackern { 0% { transform: scale(1,1) rotate(-2deg) } 35% { transform: scale(.94,1.07) rotate(1.5deg) } 70% { transform: scale(1.04,.95) rotate(-1deg) } 100% { transform: scale(.97,1.04) rotate(2deg) } }
+  @keyframes kschein { from { opacity: .75 } to { opacity: 1 } }
+  .lichter { pointer-events: none; will-change: opacity; animation: blinken 2.4s ease-in-out infinite; }
+  .pendel { }
+  @keyframes pendeln { 0%,100% { transform: rotate(-0.9deg) } 50% { transform: rotate(0.9deg) } }
+  /* Baum */
+  .baum { position: absolute; right: 0.8vw; bottom: 2vh; height: 95vh; width: calc((100vw - min(48vw, 84vh)) / 2 + 4vw); }
+  @keyframes blinken { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+  .boden-glanz { position: absolute; left: 0; right: 0; bottom: 0; height: 38vh; will-change: opacity;
+    background: radial-gradient(45% 60% at 50% 0%, rgba(255,130,40,0.22), transparent 70%); }
+  @media (orientation: portrait) {
+    .kamin { left: 50%; width: 94vw; bottom: 6vh; }
+    .baum { display: none; }
+    .fenster { width: 30vw; height: 20vh; top: 25vh; left: 50%; transform: translateX(-50%); }
+    .uhr .datum { font-size: min(2vh, 3.6vw); }
+    .uhr .tageszeit { font-size: min(2.8vh, 5vw); }
+    .uhr .info { font-size: min(1.7vh, 3.2vw); }
+    .temp { top: 2vh; right: 4vw; } .temp .grad { font-size: 6vh; }
+    #musik { max-width: 92vw; left: 4vw; }
+    body.musikAn #musik { left: 4vw; max-width: 92vw; }
+    #musik { flex-wrap: wrap; right: 4vw; }
+    #musik .mText { flex: 1; }
+    #musik .mTasten { width: 100%; justify-content: space-between; }
+    .uhr { top: 8vh; }
+    .uhr .zeit { font-size: min(12vh, 22vw); }
+    .temp { top: 1.5vh; } .temp .grad { font-size: 4.5vh; } .temp .lage { font-size: 1.8vh; }
+    body.musikAn #radioKnopf { bottom: auto; top: 1.5vh; left: 4vw; width: auto; flex-direction: row; padding: 1vh 1.6vh; }
+    body:not(.draussen) .temp { left: 4vw; top: 2vh; }
+  }
+</style>
+</head>
+<body>
+<div class="raum">
+  <div class="fenster"><canvas id="schnee"></canvas></div>
+  <div class="temp" id="temp"><div class="grad" id="grad"></div><div class="lage" id="lage"></div></div>
+  <div class="uhr"><div class="zeit" id="zeit">--:--</div><div class="tageszeit" id="tageszeit"></div><div class="datum" id="datum"></div><div class="datum anlass" id="anlass"></div><div class="info" id="wetter"></div><div class="info k100" id="regel"></div><div class="info k100" id="k100"></div></div>
+  <div class="boden-glanz"></div>
+
+  <svg class="baum" viewBox="0 0 400 760" preserveAspectRatio="xMidYMax meet" id="baum">
+    <defs>
+      <linearGradient id="tanne" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#0c3018"/><stop offset=".45" stop-color="#1a5130"/><stop offset=".75" stop-color="#226238"/><stop offset="1" stop-color="#123c22"/>
+      </linearGradient>
+      <radialGradient id="kugelGlanz" cx=".35" cy=".3" r=".75">
+        <stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+      </radialGradient>
+    </defs>
+    <g id="baumInhalt"></g>
+  </svg>
+  <svg class="baum lichter" id="lichterA" preserveAspectRatio="xMidYMax meet"></svg>
+  <svg class="baum lichter" id="lichterB" preserveAspectRatio="xMidYMax meet" style="animation-delay:-0.8s"></svg>
+  <svg class="baum lichter" id="lichterC" preserveAspectRatio="xMidYMax meet" style="animation-delay:-1.6s"></svg>
+
+  <div class="kamin">
+    <!-- hinten: Mauer, Feuerraum, Sims, Socken, Kranz -->
+    <svg id="hinten" viewBox="0 0 1000 720" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <clipPath id="mauerClip"><rect x="60" y="190" width="880" height="502"/></clipPath>
+        <clipPath id="oeffClip"><path d="M270,690 V420 A230,100 0 0 1 730,420 V690 Z"/></clipPath>
+        <linearGradient id="holz" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#7a4a2a"/><stop offset=".45" stop-color="#5c341c"/><stop offset="1" stop-color="#3a2010"/>
+        </linearGradient>
+        <linearGradient id="holzOben" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5a341d"/><stop offset="1" stop-color="#8a5634"/>
+        </linearGradient>
+        <linearGradient id="mauerLicht" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".35" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".25"/>
+        </linearGradient>
+        <linearGradient id="mauerSeiten" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".18" stop-color="#000" stop-opacity="0"/>
+          <stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+        </linearGradient>
+        <radialGradient id="russ" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset=".6" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="warm" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ff9a3c" stop-opacity=".55"/><stop offset=".5" stop-color="#ff7a20" stop-opacity=".2"/><stop offset="1" stop-color="#ff6010" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="innenRuss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".95"/><stop offset=".55" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".1"/>
+        </linearGradient>
+        <linearGradient id="stein" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6d6660"/><stop offset=".25" stop-color="#4f4944"/><stop offset="1" stop-color="#2c2724"/>
+        </linearGradient>
+        <linearGradient id="sockeSchatten" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".4" stop-color="#000" stop-opacity="0"/>
+          <stop offset=".62" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".38"/>
+        </linearGradient>
+        <linearGradient id="fellSchatten" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".7" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".3"/>
+        </linearGradient>
+        <pattern id="strick" width="5" height="5" patternUnits="userSpaceOnUse">
+          <path d="M0,0 L2.5,3.5 L5,0" fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".9"/>
+        </pattern>
+        <linearGradient id="messing" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#7a5a20"/><stop offset=".5" stop-color="#e6c06a"/><stop offset="1" stop-color="#7a5a20"/>
+        </linearGradient>
+        <linearGradient id="wachs" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#5e0f15"/><stop offset=".35" stop-color="#b3212c"/><stop offset=".55" stop-color="#c8323b"/><stop offset="1" stop-color="#4f0b11"/>
+        </linearGradient>
+        <radialGradient id="kerzenSchein" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffd890" stop-opacity=".55"/><stop offset=".35" stop-color="#ffb050" stop-opacity=".18"/><stop offset="1" stop-color="#ff9030" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="flamme" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stop-color="#3a5cff" stop-opacity=".55"/><stop offset=".14" stop-color="#ffb040" stop-opacity=".9"/>
+          <stop offset=".5" stop-color="#ffd36a"/><stop offset="1" stop-color="#ff8a1a" stop-opacity=".0"/>
+        </linearGradient>
+        <radialGradient id="beere" cx=".35" cy=".35" r=".7">
+          <stop offset="0" stop-color="#ff6a6a"/><stop offset=".4" stop-color="#c0141f"/><stop offset="1" stop-color="#5a0508"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Kerzenschein an der Wand ueber dem Kranz -->
+      <ellipse id="wandschein" cx="500" cy="70" rx="260" ry="120" fill="url(#kerzenSchein)" opacity="0"/>
+
+      <!-- Mauer -->
+      <rect x="60" y="190" width="880" height="502" fill="#3b2a22"/>
+      <g id="ziegel" clip-path="url(#mauerClip)"></g>
+      <rect x="60" y="190" width="880" height="502" fill="url(#mauerLicht)"/>
+      <rect x="60" y="190" width="880" height="502" fill="url(#mauerSeiten)"/>
+      <!-- Russ ueber der Oeffnung -->
+      <ellipse cx="500" cy="330" rx="230" ry="80" fill="url(#russ)" opacity=".8"/>
+      <!-- Ziegelbogen -->
+      <path d="M253,692 V420 A247,117 0 0 1 747,420 V692" fill="none" stroke="#5e2a1b" stroke-width="34"/>
+      <path d="M253,692 V420 A247,117 0 0 1 747,420 V692" fill="none" stroke="#2a1a14" stroke-width="34" stroke-dasharray="2.5 25"/>
+      <path d="M236,692 V420 A264,134 0 0 1 764,420 V692" fill="none" stroke="#1a100c" stroke-width="2" opacity=".6"/>
+      <!-- warmer Schein auf der Mauer rund um die Oeffnung -->
+      <ellipse opacity=".6" cx="500" cy="560" rx="380" ry="230" fill="url(#warm)"/>
+
+      <!-- Feuerraum (hinter dem Feuer) -->
+      <g clip-path="url(#oeffClip)">
+        <rect x="260" y="300" width="480" height="400" fill="#0b0705"/>
+        <!-- Rueckwand mit Schamottsteinen -->
+        <g id="schamott"></g>
+        <!-- Seitenwaende -->
+        <polygon points="270,300 340,360 340,640 270,690" fill="#140c08"/>
+        <polygon points="730,300 660,360 660,640 730,690" fill="#120a07"/>
+        <!-- Boden -->
+        <polygon points="270,690 340,640 660,640 730,690" fill="#1c120c"/>
+        <rect x="260" y="300" width="480" height="400" fill="url(#innenRuss)"/>
+        <ellipse opacity=".6" cx="500" cy="650" rx="260" ry="140" fill="url(#warm)"/>
+      </g>
+      <path d="M270,690 V420 A230,100 0 0 1 730,420 V690" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="4"/>
+
+      <!-- Herdplatte -->
+      <rect x="20" y="690" width="960" height="30" rx="3" fill="url(#stein)"/>
+      <rect x="20" y="690" width="960" height="3" fill="#8a837c" opacity=".7"/>
+      <ellipse opacity=".6" cx="500" cy="694" rx="320" ry="16" fill="url(#warm)"/>
+
+      <!-- Konsolen -->
+      <path d="M40,190 H84 V204 Q84,238 62,250 Q48,250 48,238 Q48,214 40,206 Z" fill="url(#holz)"/>
+      <path d="M960,190 H916 V204 Q916,238 938,250 Q952,250 952,238 Q952,214 960,206 Z" fill="url(#holz)"/>
+      <!-- Sims -->
+      <polygon points="8,130 992,130 1000,142 0,142" fill="url(#holzOben)"/>
+      <rect x="0" y="142" width="1000" height="34" fill="url(#holz)"/>
+      <g id="maserung"></g>
+      <rect x="0" y="142" width="1000" height="1.5" fill="#c08a5a" opacity=".55"/>
+      <rect x="28" y="176" width="944" height="16" fill="#3e2312"/>
+      <rect x="28" y="176" width="944" height="1.5" fill="#000" opacity=".5"/>
+      <rect x="28" y="183" width="944" height="1.2" fill="#8a5a34" opacity=".55"/>
+      <rect x="28" y="190" width="944" height="6" fill="#000" opacity=".28"/>
+
+      <!-- Socken + Haken -->
+      <g id="socken"></g>
+      <!-- Adventskranz -->
+      <g id="kranz"></g>
+      <g id="simsDeko"></g>
+    </svg>
+
+    <canvas id="feuer"></canvas>
+
+    <!-- vorne: Holzscheite, Glut, Feuerbock -->
+    <svg id="vorne" viewBox="0 0 1000 720" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="rinde" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#140d09"/><stop offset=".35" stop-color="#3a2618"/><stop offset=".7" stop-color="#4a3020"/><stop offset="1" stop-color="#1c120c"/>
+        </linearGradient>
+        <radialGradient id="stirn" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#c79a62"/><stop offset=".3" stop-color="#9a6a3c"/><stop offset=".55" stop-color="#b07e4a"/><stop offset=".8" stop-color="#6a4426"/><stop offset="1" stop-color="#1a0f08"/>
+        </radialGradient>
+        <radialGradient id="glutbett" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffd27a"/><stop offset=".3" stop-color="#ff7a1a"/><stop offset=".7" stop-color="#a02a05" stop-opacity=".7"/><stop offset="1" stop-color="#400a00" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="eisen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a423c"/><stop offset=".4" stop-color="#1c1815"/><stop offset="1" stop-color="#0a0807"/>
+        </linearGradient>
+      </defs>
+      <ellipse id="glutbett" opacity=".6" cx="500" cy="676" rx="215" ry="16" fill="url(#glutbett)"/>
+      <g id="scheite"></g>
+      <g id="kaminKerzen"></g>
+      <!-- Feuerbock -->
+      <g>
+        <rect x="292" y="672" width="416" height="9" rx="3" fill="url(#eisen)"/>
+        <rect x="300" y="672" width="400" height="1.6" fill="#ff9a40" opacity=".6"/>
+        <g fill="url(#eisen)">
+          <rect x="311" y="628" width="10" height="60" rx="2"/><circle cx="316" cy="624" r="9"/><rect x="298" y="684" width="36" height="6" rx="2"/>
+          <rect x="679" y="628" width="10" height="60" rx="2"/><circle cx="684" cy="624" r="9"/><rect x="666" y="684" width="36" height="6" rx="2"/>
+        </g>
+        <circle cx="313" cy="621" r="2.5" fill="#ffb060" opacity=".7"/>
+        <circle cx="681" cy="621" r="2.5" fill="#ffb060" opacity=".7"/>
+      </g>
+    </svg>
+    <div id="glut"></div>
+    <div id="flammen"></div>
+  </div>
+</div>
+<div class="licht" id="licht"></div>
+<div id="musik" hidden>
+  <img id="mBild" alt="">
+  <div class="mText"><div id="mTitel"></div><div id="mKuenstler"></div><div id="mApp"></div><div id="mLaut" hidden><span id="mLautFill"></span></div></div>
+  <div class="mTasten">
+    <button id="mLeiser" aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm11 2h7v2h-7z"/></svg></button>
+    <button id="mLauter" aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13 2V8h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></button>
+    <button id="mZurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="mPlay" aria-label="Abspielen oder Pause"><svg viewBox="0 0 24 24"><path id="mPlayIcon" d="M7 5v14l12-7z"/></svg></button>
+    <button id="mWeiter" aria-label="Weiter"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+</div>
+<div id="ortDialog" hidden>
+  <label for="ortEingabe">Ort für das Wetter</label>
+  <div class="ortZeile"><input id="ortEingabe" type="text" autocomplete="off" placeholder="z. B. Jüterbog"><button id="ortSuchen">Suchen</button></div>
+  <div id="ortListe"></div>
+  <button id="ortHintergrund" hidden>Als Live-Hintergrund verwenden</button>
+  <button id="ortUpdate" hidden>Nach Update suchen</button>
+  <button id="ortZu">Schließen</button>
+</div>
+<button id="radioKnopf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H8.3l8.26-3.34L15.88 1 3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></svg>Radio</button>
+<div id="radioWahl" hidden>
+  <div class="rwKopf"><span>Radio hören</span><button id="radioZu">Schließen</button></div>
+  <div id="radioSender"></div>
+</div>
+<button id="updateHinweis" hidden></button>
+<button id="sperrKnopf" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a5 5 0 0 0-5 5v4H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V11a1 1 0 0 0-1-1h-2V6a5 5 0 0 0-5-5zm-3 9V6a3 3 0 0 1 6 0v4H9zm3 4a2 2 0 0 1 1 3.73V20h-2v-2.27A2 2 0 0 1 12 14z"/></svg>Sperren</button>
+<button id="musikErlauben" hidden>Musik anzeigen: Zugriff erlauben</button>
+
+<script>
+window.addEventListener("error", e => { document.title = "FEHLER: " + e.message + " @" + e.lineno; });
+// Festes Zufallsmuster, damit Ziegel und Socken bei jedem Start gleich aussehen
+let seed = 1989;
+function zz() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const NS = "http://www.w3.org/2000/svg";
+const q = new URLSearchParams(location.search);
+
+
+// Ausgabe: "heim" (Seniorenheim, ruhig) oder "zuhause" (mit Halloween, Blitzen, Musik); beim APK-Bau fest eingestellt
+const AUSGABE_STANDARD = "heim";
+// Live-Hintergrund (?hintergrund=1): ohne Uhr und Text
+const HINTERGRUND = new URLSearchParams(location.search).has("hintergrund");
+// Startbildschirm (?start=1): Szene im oberen Teil des Heim-Launchers. Radio kommt ueber die Kachel, Ort und Updates nur in den Personal-Einstellungen
+const START = q.has("start");
+const TAKT = 50; // auch im Live-Hintergrund volle Bildrate (halbe ruckelte)
+if (HINTERGRUND) document.documentElement.classList.add("hg");
+const VORGABE = { datum: q.get("datum"), stunde: q.has("stunde") ? +q.get("stunde") : null, wetter: q.get("wetter"), szene: q.get("szene"),
+  ausgabe: q.get("ausgabe") || AUSGABE_STANDARD, flieger: q.has("flieger") || q.has("santa"), vorschau: q.has("vorschau") };
+const tage = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const monate = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+function jetzt() {
+  const n = new Date();
+  let d = n;
+  if (VORGABE.datum) { d = new Date(VORGABE.datum + "T00:00"); d.setHours(n.getHours(), n.getMinutes()); }
+  if (VORGABE.stunde != null) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), VORGABE.stunde, n.getMinutes()); }
+  return d;
+}
+
+// ---- Advent: 4. Advent = letzter Sonntag vor dem 25.12. ----
+function adventSonntage(j) {
+  const h = new Date(j, 11, 24);
+  const a4 = 24 - h.getDay();
+  return [21, 14, 7, 0].map(o => new Date(j, 11, a4 - o));
+}
+function adventStand(d) {
+  const tag = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  let j = d.getFullYear();
+  if (d.getMonth() === 0) { if (d.getDate() > 6) return { n: 0, s: adventSonntage(j) }; j--; }
+  const s = adventSonntage(j);
+  let n = s.filter(x => tag >= x).length;
+  if (d.getMonth() === 0) n = 4;
+  if (q.has("advent")) n = Math.max(0, Math.min(4, +q.get("advent")));
+  return { n, s, tag };
+}
+
+
+// ================= Kalender, Feiertage (Brandenburg), Szenen =================
+function ostersonntag(j) {
+  const a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return new Date(j, Math.floor(n / 31) - 1, (n % 31) + 1);
+}
+const plusTage = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const nurTag = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+function termine(j) {
+  const E = ostersonntag(j), adv = adventSonntage(j);
+  return [
+    { d: new Date(j, 0, 1), n: "Neujahr", g: "Frohes neues Jahr!" },
+    { d: new Date(j, 2, 20), n: "Frühlingsanfang", g: "Frühlingsanfang" },
+    { d: plusTage(E, -2), n: "Karfreitag", g: "Karfreitag" },
+    { d: E, n: "Ostern", g: "Frohe Ostern!" },
+    { d: plusTage(E, 1), n: "Ostermontag", g: "Frohe Ostern!", still: 1 },
+    { d: new Date(j, 4, 1), n: "Tag der Arbeit", g: "Tag der Arbeit" },
+    { d: plusTage(E, 39), n: "Christi Himmelfahrt", g: "Christi Himmelfahrt · Vatertag" },
+    { d: plusTage(E, 49), n: "Pfingsten", g: "Frohe Pfingsten!" },
+    { d: plusTage(E, 50), n: "Pfingstmontag", g: "Frohe Pfingsten!", still: 1 },
+    { d: new Date(j, 5, 21), n: "Sommeranfang", g: "Sommeranfang" },
+    { d: new Date(j, 8, 22), n: "Herbstanfang", g: "Herbstanfang" },
+    { d: new Date(j, 9, 3), n: "Tag der Deutschen Einheit", g: "Tag der Deutschen Einheit" },
+    { d: new Date(j, 9, 31), n: VORGABE.ausgabe === "zuhause" ? "Halloween" : "Reformationstag", g: VORGABE.ausgabe === "zuhause" ? "Reformationstag · Halloween" : "Reformationstag" },
+    { d: adv[0], n: "1. Advent", g: "Schönen 1. Advent!" },
+    { d: adv[1], n: "2. Advent", g: "Schönen 2. Advent!", still: 1 },
+    { d: adv[2], n: "3. Advent", g: "Schönen 3. Advent!", still: 1 },
+    { d: adv[3], n: "4. Advent", g: "Schönen 4. Advent!", still: 1 },
+    { d: new Date(j, 11, 24), n: "Heiligabend", g: "Frohe Weihnachten!" },
+    { d: new Date(j, 11, 25), n: "Weihnachten", g: "Frohe Weihnachten!", still: 1 },
+    { d: new Date(j, 11, 26), n: "2. Weihnachtstag", g: "Frohe Weihnachten!", still: 1 },
+    { d: new Date(j, 11, 31), n: "Silvester", g: "Guten Rutsch!" }
+  ];
+}
+function anlassText(d) {
+  const t = nurTag(d), j = d.getFullYear();
+  const alle = termine(j).concat(termine(j + 1));
+  const heute = alle.find(x => x.d.getTime() === t.getTime());
+  // Countdown laeuft auch an Feiertagen weiter (z. B. „Schönen 4. Advent! · noch 4 Tage bis Heiligabend“)
+  const naechster = alle.filter(x => !x.still && x.d > t && (!heute || x.n !== heute.n)).sort((a, b) => a.d - b.d)[0];
+  let zaehler = "";
+  if (naechster) {
+    const n = Math.round((naechster.d - t) / 864e5);
+    if (n <= 45) zaehler = (n === 1 ? "morgen ist " + naechster.n : "noch " + n + " Tage bis " + naechster.n);
+  }
+  return [heute ? heute.g : "", zaehler].filter(Boolean).join("  ·  ");
+}
+
+// Bausteine je Szene
+const SZENEN = {
+  advent:      { feuer: 1, rechts: "tanne",   sims: "advent",    haengen: "socken",        land: "winter",   wetter: "schnee", flieger: "santa",      nacht: 1 },
+  silvester:   { feuer: 1, rechts: "tanne",   sims: "silvester", haengen: "luftschlangen", land: "winter",   wetter: "schnee", flieger: "feuerwerk" },
+  winter:      { feuer: 1, rechts: "pflanze", sims: "winter",    haengen: "lichterkette",  land: "winter",   wetter: "schnee", flieger: "voegel" },
+  fruehling:   { feuer: 1, rechts: "zweige",  sims: "fruehling", haengen: "blumen",        land: "fruehling", wetter: "bluete", flieger: "voegel" },
+  ostern:      { feuer: 1, rechts: "osterstrauch", sims: "ostern", haengen: "eier",        land: "fruehling", wetter: "bluete", flieger: "hase" },
+  mai:         { feuer: 0, rechts: "maizweige",  sims: "fruehling", haengen: "wimpelBunt",    land: "maibaum",  wetter: "bluete", flieger: "voegel" },
+  himmelfahrt: { feuer: 0, rechts: "birkenzweige",  sims: "fruehling", haengen: "wimpelBunt",    land: "sommer",   wetter: "keins",  flieger: "bollerwagen" },
+  pfingsten:   { feuer: 0, rechts: "pfingstrosen",  sims: "pfingsten", haengen: "blumen",        land: "sommer",   wetter: "bluete", flieger: "tauben" },
+  sommer:      { feuer: 0, rechts: "sonnenblumen", sims: "sommer", haengen: "lampions",    land: "sommer",   wetter: "sommer", flieger: "ballon" },
+  herbst:      { feuer: 1, rechts: "herbststrauss", sims: "herbst", haengen: "laub",       land: "herbst",   wetter: "laub",   flieger: "gaense" },
+  einheit:     { feuer: 1, rechts: "herbststrauss", sims: "herbst", haengen: "wimpelDE",   land: "herbst",   wetter: "laub",   flieger: "ballonDE" },
+  halloween:   { feuer: 1, rechts: "kuerbisturm", sims: "halloween", haengen: "fledermaus", land: "kahl",  wetter: "laub",   flieger: "hexe",       nacht: 1 },
+  spaetherbst: { feuer: 1, rechts: "herbststrauss", sims: "herbst", haengen: "laub",       land: "kahl",     wetter: "regen",  flieger: "keins" }
+};
+const SZENEN_NAMEN = { advent: "Advent & Weihnachten", silvester: "Silvester & Neujahr", winter: "Winter", fruehling: "Frühling", ostern: "Ostern",
+  mai: "1. Mai", himmelfahrt: "Christi Himmelfahrt", pfingsten: "Pfingsten", sommer: "Sommer", herbst: "Herbst", einheit: "Tag der Deutschen Einheit",
+  halloween: "Halloween & Reformationstag", spaetherbst: "Spätherbst" };
+
+const MONATE = [
+  { id: "januar",    name: "Januar",    land: "winter",       wetter: "schnee",  flieger: "voegel",   extras: ["dorf", "schneemann"] },
+  { id: "februar",   name: "Februar",   land: "winter",       wetter: "schnee",  flieger: "keins",    extras: ["eissee", "schneegloeckchen"] },
+  { id: "maerz",     name: "März",      land: "vorfruehling", wetter: "keins",   flieger: "stoerche", extras: ["schneereste", "krokusse"] },
+  { id: "april",     name: "April",     land: "fruehling",    wetter: "bluete",  flieger: "voegel",   extras: ["tulpen", "regenbogen"] },
+  { id: "mai_monat", name: "Mai",       land: "fruehling",    wetter: "bluete",  flieger: "voegel",   extras: ["flieder", "tulpen"] },
+  { id: "juni",      name: "Juni",      land: "sommer",       wetter: "falter",  flieger: "ballon",   extras: ["mohn"] },
+  { id: "juli",      name: "Juli",      land: "sommer",       wetter: "sommer",  flieger: "ballon",   extras: ["badesee", "sonnenblumen"] },
+  { id: "august",    name: "August",    land: "ernte",        wetter: "sommer",  flieger: "voegel",   extras: ["maehdrescher", "sternschnuppen"] },
+  { id: "september", name: "September", land: "herbst",       wetter: "keins",   flieger: "kraniche", extras: ["strohballen", "apfelbaum"] },
+  { id: "oktober",   name: "Oktober",   land: "herbst",       wetter: "laub",    flieger: "drachen",  extras: ["kuerbisse", "pilze"] },
+  { id: "november",  name: "November",  land: "kahl",         wetter: "laub",    flieger: "keins",    extras: ["nebel"] },
+  { id: "dezember",  name: "Dezember",  land: "winter",       wetter: "schnee",  flieger: "keins",    extras: ["dorf", "schneemann"] }
+];
+// Feiertage setzen auf den Monat auf
+const FEST = {
+  silvester:   { flieger: "feuerwerk", plus: ["dorf", "schneemann"] },
+  ostern:      { flieger: "hase", plus: ["ostereier"] },
+  mai:         { flieger: "voegel", plus: ["maibaum"], ohne: ["flieder"] },
+  himmelfahrt: { flieger: "bollerwagen", wetter: "keins" },
+  pfingsten:   { flieger: "tauben", plus: ["pfingstrosen"] },
+  einheit:     { flieger: "ballonDE", plus: ["fahne"] },
+  halloween:   { flieger: "drachen", plus: ["kuerbisfeld", "strohballen"], ohne: ["pilze", "kuerbisse"] },
+  halloweenZuhause: { flieger: "hexe", land: "kahl", nacht: 1, plus: ["kuerbisfeld", "kuerbisGesichter", "nebel"], ohne: ["drachen", "pilze", "kuerbisse"] }
+};
+function szeneFuer(d) {
+  const j = d.getFullYear(), t = nurTag(d), m = d.getMonth(), tg = d.getDate();
+  const E = ostersonntag(j), a1 = adventSonntage(j)[0];
+  const zw = (a, b) => t >= a && t <= b;
+  if (zw(a1, new Date(j, 11, 26))) return Object.assign({ id: "advent", extras: [] }, SZENEN.advent);
+  let fest = null;
+  if ((m === 11 && tg >= 27) || (m === 0 && tg === 1)) fest = "silvester";
+  else if (zw(plusTage(E, -7), plusTage(E, 1))) fest = "ostern";
+  else if (zw(new Date(j, 3, 30), new Date(j, 4, 1))) fest = "mai";
+  else if (zw(plusTage(E, 38), plusTage(E, 39))) fest = "himmelfahrt";
+  else if (zw(plusTage(E, 48), plusTage(E, 50))) fest = "pfingsten";
+  else if (zw(new Date(j, 9, 2), new Date(j, 9, 3))) fest = "einheit";
+  else if (zw(new Date(j, 9, 24), new Date(j, 9, 31))) fest = "halloween";
+  const mo = MONATE[m];
+  const s = { id: mo.id, monat: mo.id, land: mo.land, wetter: mo.wetter, flieger: mo.flieger, extras: mo.extras.slice(), feuer: 0 };
+  if (fest) {
+    const f = FEST[fest === "halloween" && VORGABE.ausgabe === "zuhause" ? "halloweenZuhause" : fest]; s.id = fest;
+    if (f.flieger) s.flieger = f.flieger; if (f.wetter) s.wetter = f.wetter; if (f.land) s.land = f.land; if (f.nacht) s.nacht = 1;
+    s.extras = s.extras.filter(x => !(f.ohne || []).includes(x)).concat(f.plus || []);
+  }
+  return s;
+}
+
+// Tageslicht in Brandenburg (grob, Ortszeit): 0 = Nacht, 1 = Tag
+function helligkeit(d) {
+  if (VORGABE.stunde != null) d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), VORGABE.stunde, 0);
+  const doy = Math.floor((nurTag(d) - new Date(d.getFullYear(), 0, 1)) / 864e5);
+  const w = Math.cos(2 * Math.PI * (doy - 172) / 365);
+  const auf = 6.4 - 1.7 * w, unter = 18.7 + 2.8 * w;
+  const h = d.getHours() + d.getMinutes() / 60;
+  const s = v => Math.max(0, Math.min(1, v));
+  return Math.min(s((h - auf + 0.6) / 1.2), s((unter + 0.6 - h) / 1.2));
+}
+
+// ================= Wetter (Open-Meteo, ohne Schluessel) =================
+// Ohne Netz bleibt die Szene einfach beim Jahreszeiten-Wetter.
+let WETTER_ORT = { lat: 52.52, lon: 13.41, name: "Berlin" }; // Standard; eigener Ort per Tippen auf die Temperatur
+try { const o = JSON.parse(localStorage.getItem("kaminuhr-ort") || "null"); if (o && o.lat) WETTER_ORT = o; } catch (e) {}
+let wetter = null; // { temp, code, wind, art, text }
+function wetterArt(code) {
+  if (code === 0) return ["klar", "klar"];
+  if (code === 1) return ["heiter", "heiter"];
+  if (code === 2) return ["wolkig", "wolkig"];
+  if (code === 3) return ["bedeckt", "bedeckt"];
+  if (code === 45 || code === 48) return ["nebel", "Nebel"];
+  if (code >= 51 && code <= 57) return ["niesel", "Nieselregen"];
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ["regen", code >= 80 ? "Regenschauer" : "Regen"];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ["schnee", "Schneefall"];
+  if (code >= 95) return ["gewitter", "Gewitter"];
+  return ["wolkig", "wolkig"];
+}
+const WETTER_TEST = { klar: [0, 4, 8], wolkig: [2, 6, 12], bedeckt: [3, 5, 14], nebel: [45, 1, 3], regen: [63, 8, 22], schnee: [73, -2, 10], gewitter: [95, 17, 30], niesel: [53, 6, 10] };
+function wetterSetzen(code, temp, wind) {
+  const [art, text] = wetterArt(code);
+  wetter = { code, temp, wind, art, text };
+  const el = document.getElementById("wetter");
+  if (el) el.textContent = "";
+  document.getElementById("grad").textContent = Math.round(temp) + "°";
+  document.getElementById("lage").textContent = text + (wind >= 30 ? " · windig" : "") + " · " + WETTER_ORT.name;
+  fensterNeu = true;
+}
+async function wetterHolen() {
+  if (VORGABE.wetter) {
+    if (VORGABE.wetter === "aus") { wetter = null; document.getElementById("wetter").textContent = ""; fensterNeu = true; return; }
+    const t = WETTER_TEST[VORGABE.wetter] || WETTER_TEST.klar, mt = [1, 2, 6, 10, 15, 18, 21, 20, 16, 11, 6, 2][jetzt().getMonth()];
+    wetterSetzen(t[0], VORGABE.wetter === "schnee" ? Math.min(mt, -1) : mt + (t[1] - 6) / 3, t[2]); return;
+  }
+  // 1. Wahl: Bright Sky = offene Daten des Deutschen Wetterdienstes (auch kommerziell frei nutzbar)
+  try {
+    const r = await fetch(`https://api.brightsky.dev/current_weather?lat=${WETTER_ORT.lat}&lon=${WETTER_ORT.lon}`, { cache: "no-store" });
+    const w = (await r.json()).weather;
+    const ic = w.icon || "", co = w.condition || "";
+    let code = 2;
+    if (co === "thunderstorm" || co === "hail" || ic === "thunderstorm" || ic === "hail") code = 95;
+    else if (co === "snow" || ic === "snow") code = 73;
+    else if (co === "rain" || co === "sleet" || ic === "rain" || ic === "sleet") code = (w.precipitation_10 != null && w.precipitation_10 < 0.2) ? 53 : 63;
+    else if (co === "fog" || ic === "fog") code = 45;
+    else if (ic.startsWith("clear")) code = 0;
+    else if (ic.startsWith("partly")) code = (w.cloud_cover != null && w.cloud_cover < 35) ? 1 : 2;
+    else if (ic === "cloudy" || ic === "wind") code = (w.cloud_cover != null && w.cloud_cover < 75) ? 2 : 3;
+    wetterSetzen(code, w.temperature, w.wind_speed_10 != null ? w.wind_speed_10 : (w.wind_speed_30 || 0));
+    return;
+  } catch (e) { /* weiter mit Ersatz */ }
+  // Ersatz nur zuhause: Open-Meteo (frei fuer private Nutzung)
+  if (VORGABE.ausgabe !== "zuhause") return;
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${WETTER_ORT.lat}&longitude=${WETTER_ORT.lon}&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FBerlin`;
+    const r = await fetch(u, { cache: "no-store" });
+    const j = await r.json();
+    wetterSetzen(j.current.weather_code, j.current.temperature_2m, j.current.wind_speed_10m);
+  } catch (e) { /* offline: Jahreszeiten-Wetter */ }
+}
+
+// ================= Hundertjaehriger Kalender =================
+// Siebenjaehriger Planetenzyklus nach Abt Knauer: 2026 Merkur, 2027 Mond, 2028 Saturn, 2029 Jupiter, 2030 Mars, 2031 Sonne, 2032 Venus.
+// Inhalt sinngemaess nach runen.net/hundertjaehriger-kalender, eigene Formulierung.
+// Je Monat: [ab Tag, Wetter] – gilt bis zum naechsten Eintrag.
+const PLANETEN = ["Saturn", "Jupiter", "Mars", "Sonne", "Venus", "Merkur", "Mond"];
+function jahresRegent(j) { return PLANETEN[(((j - 2026 + 5) % 7) + 7) % 7]; }
+const K100 = {
+  Saturn: [[[2, "trüb"], [6, "starker Schneefall"], [9, "trüb mit Schnee"], [14, "Schnee"], [16, "kalt, sehr windig"], [21, "Kälte und Schnee"]], [[3, "sehr kalt"], [6, "Schnee, sehr kalt"], [11, "milder, aber grimmige Kälte"], [13, "Sturm mit Schnee"], [15, "trüb"], [16, "viel Schnee"], [18, "trüb, nachts kalt"], [19, "trüb"], [20, "warm und fein"], [21, "Regen"]], [[2, "viel Wind, Schnee und Regen"], [5, "Sonnenschein"], [7, "Regen"], [11, "Schnee"], [12, "rau"], [13, "schön, früh Eis"], [15, "Schnee"], [16, "hell und kalt"], [18, "sehr kalte Luft"], [19, "sehr kalt, tiefer Schnee"], [22, "große Kälte"], [30, "Schnee und Kälte"]], [[1, "sehr kalt"], [5, "ein schöner warmer Tag"], [7, "trüb, regnerisch"], [12, "kalt, hell, windig"], [19, "sehr viel Regen"], [20, "rau und kalt"], [23, "warm, schwül"], [24, "trüb"], [26, "warm, schwül"], [29, "Regen, danach wärmer"]], [[1, "früh kalt, sonst warm"], [4, "Gewitter"], [5, "unstet, kühl"], [6, "Reif, dann hell und kühl"], [7, "nachts kühl, tags trocken und warm"], [28, "trüb, regnerisch"], [31, "Reif, windig, abends Regen"]], [[1, "kalt, rau"], [5, "sehr kalt, oft Regen"], [7, "warmer Regen, mehr Sonne"], [26, "Regen"], [28, "schön"], [30, "trüb"]], [[1, "trüb"], [3, "Regen"], [4, "sehr heiß"], [10, "Regen, nachts Gewitter"], [12, "Regen und große Hitze"]], [[1, "trüb"], [6, "schön, nachts schwül"], [7, "Regen, gelegentlich Gewitter"], [17, "schön"], [18, "Unwetter mit Gewitter und Sturm"]], [[1, "windig, frostig"], [6, "Regen, Gewitter, angenehm warm"], [8, "Regen"], [12, "wolkig"], [13, "frostig"], [15, "warm"], [16, "wolkig"], [18, "Nebel, Sturm, große Kälte"]], [[1, "Regen, starker Sturm"], [10, "sonnig"], [12, "Regen"], [24, "Regen, Nebel"], [29, "Frost, Nebel"]], [[1, "kalt"], [4, "Regen"], [6, "schön"], [9, "Regen"], [23, "kalt"], [25, "Regen"], [26, "einige schöne Tage"], [30, "Wind"]], [[1, "wechselhaft"], [5, "Regen, Schnee"], [8, "Regen"], [9, "warm"], [10, "Regen"], [11, "sehr schön"], [12, "wolkig"], [13, "Regen"], [14, "trüb"], [20, "frostig"], [30, "sehr kalt, ungemütlich"], [31, "Regen"]]],
+  Jupiter: [[[1, "sehr trocken und kalt"]], [[1, "schön, sehr windig"], [14, "Schneefall, aufkommender Wind"], [19, "sehr kalt"]], [[1, "sehr kalt"], [8, "Regen und Schnee"], [10, "nochmals kalt"], [22, "Schnee und Regenschauer"], [25, "sehr schön"], [28, "regnerisch"]], [[1, "schön"], [7, "Regen, oft Frost und Eis"]], [[1, "warm, viele Gewitter, sehr fruchtbar"], [23, "trüb"], [24, "kalt und trüb"]], [[1, "Reif und Frost"], [9, "schöne warme Tage"], [21, "Wind und Regen im Wechsel"], [24, "frostig kalt"], [25, "hitzig, warm"]], [[1, "kühl"], [12, "glühend heiß"], [13, "große Hitze und Dürre"]], [[1, "warm, windstill"], [12, "schön, heiter"], [31, "unbeständig"]], [[1, "viel Regen"], [11, "schön, heiter"], [15, "viel Regen"], [18, "sehr schön"], [21, "verregnet"], [26, "schönes warmes Herbstwetter"]], [[1, "schön, nochmals warm"], [9, "wechselhaft"], [14, "schön"], [17, "erster Frost"], [22, "nachmittags oft warm"], [28, "trübe Tage"]], [[1, "schöne Tage"], [8, "Regen"], [11, "erster Schnee"], [17, "trüb und trist"]], [[1, "Nebel mit Schnee"], [10, "trocken"], [11, "rau, frostig"], [19, "Regen"], [30, "zwei schöne Tage"]]],
+  Mars: [[[1, "Kälte"], [16, "es friert"], [22, "wechselhaft"], [27, "Regen und Schnee"]], [[1, "trüb, viel Regen"], [9, "liebliches Wetter"], [13, "Kälte und Schnee"], [16, "wechselhaft"], [18, "Regenwetter"]], [[1, "kalt, unschön"], [21, "morgens frostig, tagsüber wärmer"]], [[1, "frostig kalt"], [17, "lind und angenehm"], [24, "Kälte und Frost"], [30, "warm"]], [[1, "wechselhaft"], [3, "häufig Gewitter"], [4, "trüb, kalt"], [9, "sehr schön"], [11, "frostige Kälte"], [12, "recht kalt"], [21, "schön, warm"], [31, "Kälte und Eis"]], [[1, "kalt, Frost"], [11, "warm und angenehm"]], [[1, "große Hitze, Gewitter möglich"], [13, "kühl, trüb, regnerisch"], [29, "Regen"]], [[1, "morgens Nebel, sonst warm und schön"]], [[1, "schön"], [13, "kühl, herbstlich"], [14, "schön"], [28, "kühl mit Regen"]], [[1, "unschön"], [10, "Frost"], [17, "ein schöner Sommertag"], [18, "wechselhaft"], [25, "Kälte"], [26, "schön, warm"], [27, "ziemlich kalt"]], [[1, "kalt"], [11, "trüb, regnerisch, neblig"], [14, "morgens Frost, nachmittags oft sonnig"]], [[1, "Frost, trüb, Regen, Eis"], [11, "Schneefall"], [19, "Regen"], [20, "kalt, ungemütlich"]]],
+  Sonne: [[[1, "trüb"], [4, "starker Dauerregen"], [7, "mäßig kalt"], [11, "Regen"], [12, "wechselhaft"], [21, "Wind, Schnee, Nebel"]], [[1, "windig, trüb, viel Regen, Nebel"], [8, "sehr kalt"], [9, "trüb, Regen, sogar Schnee"], [13, "sonnig, sehr kalt"], [18, "Regen mit Schnee"], [19, "kalter Wind"], [23, "sonnig, kalt, frostig"]], [[1, "kalt, windig"], [8, "sehr kalt"], [19, "Sturm, Schnee, Regen"], [20, "sehr kalt, viel Regen"], [22, "sehr kalt"], [25, "Tauwetter, tagsüber wärmer"]], [[1, "recht kalt"], [4, "ein schöner warmer Tag"], [5, "wechselhaft"], [8, "windig, Platzregen"], [9, "schön, warm"], [18, "Regen, Gewitter"], [19, "schön, vereinzelt Gewitter"], [23, "kalt"], [25, "trüb, kalt"]], [[1, "rau, windig, unangenehm kalt"], [4, "wärmer, etwas Regen, Gewitter"], [24, "morgens frostig"], [27, "sehr schön"], [28, "kalt, etwas Regen"], [30, "frostig, kalt"]], [[1, "wechselhaft"], [2, "schön"], [3, "starker Regen"], [4, "raue Tage"], [9, "schön, warm"], [10, "unbeständig, Regen"], [11, "kühl, abends wärmer"], [15, "Regen"], [20, "früh sehr kalt"], [22, "schön, warm"], [24, "Regen"], [25, "bitter kalt"], [26, "viel Regen"]], [[1, "kalt, trüb, leichter Regen"], [4, "warm"], [6, "große Kälte"], [7, "schön, warm"], [19, "starker Regen"], [23, "große, anhaltende Hitze"]], [[1, "schön, warm"], [8, "Regen"], [9, "trüb, wenig Regen"], [13, "schön"], [15, "nachts Frostgefahr"], [16, "Regen, Gewitter"], [17, "kalter Regen"], [18, "schön, warm"], [26, "Gewitter, Regen"], [30, "Regen"]], [[1, "viel Regen"], [4, "Regen, nachts Gewitter"], [5, "sonnig, schön"], [11, "etwas Regen"], [12, "wechselhaft"], [18, "unbeständig, viel Wind"], [27, "ein schöner Tag"], [28, "Regen"]], [[1, "sonnig, schön"], [2, "morgens oft Frost"], [4, "schön, warm"], [7, "regnerisch"], [8, "trüb, kalt, leichte Schauer"], [15, "windig, Regen"], [16, "Sturm und Schnee"], [19, "unbeständig"], [21, "starker Regen mit Schnee"], [29, "ein schöner Tag"], [30, "kalt, trüb"]], [[1, "Regen und große Kälte"], [16, "frostig kalt"], [17, "Regen"], [21, "fast sommerlich warm"]], [[1, "viel Schnee"], [3, "unbeständig"], [10, "sehr kalt, nachts viel Schnee"], [11, "grimmige Kälte"], [13, "Schnee, trotzdem mild"], [16, "viel Sonne, sehr kalt"]]],
+  Venus: [[[1, "große Kälte"], [8, "Schnee"], [9, "kalt"], [15, "Schnee und Regen"], [23, "mild"]], [[1, "trüb"], [5, "schön"], [6, "wechselhaft"], [9, "sehr große Kälte"], [13, "warm, Regen"], [27, "windig, Schnee"]], [[1, "kalt"], [22, "unbeständig, Regen, trüb"]], [[1, "wechselhaft"], [5, "Schnee, Regen, Wind"], [14, "schön"], [16, "wechselhaft"], [22, "Regen, windig, Frost"], [30, "warm"]], [[1, "schönes Wetter"], [7, "Gewitter und Regen"], [8, "wechselhaft"], [17, "windig"], [25, "kalt"], [29, "schön warm"]], [[1, "schön und warm"], [22, "windig mit Gewittern"]], [[1, "trüb, Gewitter"], [11, "Regen"], [15, "schönes Wetter"], [18, "schön und warm"], [28, "Gewitter"], [31, "schön"]], [[1, "Regen"], [9, "schönes Wetter"], [10, "Regen"], [15, "schön"], [26, "Regen"]], [[1, "schönes Herbstwetter"], [17, "kühl und feucht"], [26, "schönes Wetter"]], [[1, "schön"], [3, "Regen und Gewitter"], [4, "windig"], [10, "schönes Wetter"], [29, "Frost"], [30, "Schnee"], [31, "trüb"]], [[1, "trüb mit kaltem Wind"], [6, "schön"], [9, "kalt und regnerisch"], [17, "Schnee"], [19, "Schnee und große Kälte"]], [[1, "kalt"], [3, "Schnee"], [8, "Regen"], [10, "Frost"], [11, "wechselhaft"], [21, "windig"], [26, "kalt"]]],
+  Merkur: [
+    [[1, "große Kälte fast den ganzen Monat"], [30, "windig, aber angenehm milde Luft"]],
+    [[1, "trüb, aber milde, angenehme Luft"], [3, "trüb und kalt"], [8, "schön, aber oft Regen"], [13, "Schnee und große Kälte"]],
+    [[1, "feucht"], [6, "feucht mit viel Regen"], [13, "Regen"], [18, "Eis und Glätte"], [22, "warmer Regen"], [26, "sonnig und schön warm"], [31, "wieder kühl"]],
+    [[1, "kalt und trocken"], [15, "große Kälte und Frost"], [25, "warm"], [28, "Gewitter, weiter warm"]],
+    [[1, "schön"], [6, "windig und rau"], [8, "sehr trocken und warm"], [25, "schöner, warmer Regen"], [29, "sehr fruchtbar"]],
+    [[1, "schön"], [9, "Regen"], [11, "starker Nebel am Morgen"], [14, "Regenwetter"], [24, "schön"]],
+    [[1, "große Hitze"], [5, "anhaltendes Regenwetter"], [22, "schön und warm"]],
+    [[1, "große Hitze"], [6, "Regen, etwa zwei Wochen lang"], [19, "ein schöner Tag"], [20, "unbeständig"]],
+    [[1, "schön und warm, dann kräftiger Regen"], [5, "Gewitter"], [6, "schönes Wetter"], [21, "wechselhaft"], [30, "Regen"]],
+    [[1, "Regen und trübes Wetter"], [15, "ein schöner Tag"], [17, "regnerisch"], [25, "schön"], [29, "Nebel und kühl"]],
+    [[1, "schön"], [5, "starker Wind"], [7, "kräftiger Regen"], [9, "schön"], [16, "Nebel"], [17, "trüb und kalt"], [27, "Regen"]],
+    [[1, "schöner Beginn"], [2, "unbeständig mit Wind und Regen"], [15, "sehr kalt"], [17, "kalt"], [20, "sehr trüb"], [30, "starker Schneefall und große Kälte"]]
+  ],
+  Mond: [
+    [[1, "sehr kalt"], [11, "sehr große Kälte"], [12, "trüb, aber recht mild"], [19, "sehr kalt"], [20, "sonnig, aber sehr kalt"], [24, "starker Regen"], [27, "Regengüsse bei ruhigem Wind"]],
+    [[1, "sehr windig"], [2, "Regen"], [4, "trüb und recht windig"], [12, "sehr starker Sturm"], [14, "Schnee"], [15, "Wind und Regen"], [17, "Regen und trüb"], [21, "das Wetter wird besser"]],
+    [[1, "rau und kalt"], [6, "wärmer"], [11, "viel Regen"], [12, "schöner und wärmer"], [17, "rau, kalte Morgen"], [22, "raues Wetter mit Sturmböen"], [31, "Regen"]],
+    [[1, "rau, trüb, sehr windig und regnerisch"], [10, "starker Regen"], [14, "große Kälte"], [21, "ein schöner Tag"], [22, "wechselhaft"], [26, "regnerisch"]],
+    [[1, "schön und warm"], [10, "erste heiße Tage"], [14, "kalt mit starkem Regen"], [24, "Frost und Eis"], [25, "trüb"], [28, "wieder große Kälte"], [30, "angenehm warm"]],
+    [[1, "schön und warm"], [4, "trüb und neblig"], [7, "Regen"], [8, "beständig wärmer"], [27, "starker Regen"], [30, "sehr kalt"]],
+    [[1, "Nebel"], [3, "anhaltender Regen"], [7, "windig"], [15, "Regen"], [16, "schön"]],
+    [[1, "schön und warm"], [10, "wieder sehr kalt, Frost"], [13, "Regen"], [15, "schöner"], [20, "große Hitze"], [21, "wieder regnerisch"], [27, "schön und warm"]],
+    [[1, "schönes Spätsommerwetter"], [8, "starker Frost"], [9, "trüb und kalt"], [13, "einige schöne Tage"], [18, "Regen"], [19, "schöner"], [21, "trüb, ab und zu Regen"]],
+    [[1, "unbeständig, Sonne und Regen im Wechsel"], [13, "sehr kalt"], [15, "wechselhaft"], [25, "sehr kalt"], [26, "etwas Regen"], [29, "kälter"], [31, "Regen"]],
+    [[1, "regnerisch"], [6, "fast durchgehend Regen"], [23, "sonnig, aber kalt"], [24, "etwas milder"], [29, "der Winter beginnt richtig"]],
+    [[1, "recht kalt"], [4, "Schnee"], [5, "sehr starker Regen"], [11, "wieder Regen"], [13, "trüber"], [21, "viel Schnee"], [22, "recht kalt"]]
+  ]
+};
+function kalender100(d) {
+  const p = jahresRegent(d.getFullYear()), m = K100[p];
+  if (!m) return "";
+  let txt = "";
+  for (const [ab, t] of m[d.getMonth()]) if (d.getDate() >= ab) txt = t;
+  return txt ? "100-jähriger Kalender (" + p + "jahr): " + txt : "";
+}
+
+// ---- Mauer: Ziegel mit leichter Farbstreuung ----
+(function () {
+  let z = "";
+  for (let r = 0, y = 190; y < 692; r++, y += 26) {
+    const off = (r % 2) * 31;
+    for (let x = 60 - off; x < 940; x += 62) {
+      const h = 8 + zz() * 16, s = 32 + zz() * 22, l = 22 + zz() * 13 + (zz() < 0.08 ? -6 : 0);
+      z += `<rect x="${(x + 1.5).toFixed(1)}" y="${y + 1.5}" width="59" height="23" rx="1.5" fill="hsl(${h.toFixed(0)},${s.toFixed(0)}%,${l.toFixed(0)}%)"/>`;
+      if (zz() < 0.5) z += `<rect x="${(x + 1.5).toFixed(1)}" y="${y + 1.5}" width="59" height="3" fill="#fff" opacity="${(0.03 + zz() * 0.05).toFixed(2)}"/>`;
+      if (zz() < 0.35) z += `<circle cx="${(x + 6 + zz() * 48).toFixed(1)}" cy="${(y + 6 + zz() * 14).toFixed(1)}" r="${(1 + zz() * 2).toFixed(1)}" fill="#000" opacity=".18"/>`;
+    }
+  }
+  document.getElementById("ziegel").innerHTML = z;
+  // Schamott-Rueckwand
+  let b = "";
+  for (let r = 0, y = 360; y < 640; r++, y += 20) {
+    const off = (r % 2) * 22;
+    for (let x = 340 - off; x < 660; x += 44) {
+      const l = 14 + zz() * 8;
+      b += `<rect x="${x + 1}" y="${y + 1}" width="42" height="18" fill="hsl(25,20%,${l.toFixed(0)}%)"/>`;
+    }
+  }
+  document.getElementById("schamott").innerHTML = `<rect x="340" y="360" width="320" height="280" fill="#0e0907"/>` + b;
+  // Holzmaserung
+  let m = "";
+  for (let i = 0; i < 16; i++) {
+    const y = 146 + zz() * 28, w = (0.6 + zz() * 1.2).toFixed(1);
+    m += `<path d="M0,${y.toFixed(1)} C200,${(y + zz() * 6 - 3).toFixed(1)} 330,${(y + zz() * 6 - 3).toFixed(1)} 520,${(y + zz() * 4 - 2).toFixed(1)} S820,${(y + zz() * 6 - 3).toFixed(1)} 1000,${(y + zz() * 4 - 2).toFixed(1)}" fill="none" stroke="#1e0e04" stroke-opacity="${(0.15 + zz() * 0.2).toFixed(2)}" stroke-width="${w}"/>`;
+  }
+  m += `<ellipse cx="310" cy="160" rx="14" ry="4" fill="none" stroke="#1e0e04" stroke-opacity=".25"/><ellipse cx="760" cy="156" rx="10" ry="3" fill="none" stroke="#1e0e04" stroke-opacity=".25"/>`;
+  document.getElementById("maserung").innerHTML = m;
+})();
+
+
+let SOCKEN = "";
+// ---- 18 Socken ----
+(function () {
+  const farben = [
+    ["#a3202a","#f3efe6"],["#1f5a3a","#f3efe6"],["#ece3d0","#a3202a"],["#6e1822","#d9b45a"],["#22406b","#f3efe6"],["#b5302c","#1f5a3a"],
+    ["#2c6b46","#c8323b"],["#efe7d6","#1f5a3a"],["#8e1b24","#f3efe6"],["#2a4f7a","#d9b45a"],["#1d4d33","#d9b45a"],["#c23a33","#f3efe6"],
+    ["#e9dfca","#7a1c26"],["#5c1a2a","#efe7d6"],["#245c3c","#efe7d6"],["#a8262f","#d9b45a"],["#33557e","#c8323b"],["#7b2d1e","#efe7d6"]
+  ];
+  const muster = ["streifen","stern","nordisch","punkte","herz","nordisch"];
+  let s = "";
+  const n = 18, x0 = 108, x1 = 869;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * (x1 - x0) / (n - 1);
+    const L = 112 + ((i * 7) % 3) * 10 + zz() * 6;
+    const [c1, c2] = farben[i];
+    const art = muster[(i * 5) % muster.length];
+    const body = `M-14,22 H14 V${L - 36} Q15,${L - 27} 27,${L - 25} Q39,${L - 23} 39,${L - 12} Q39,${L} 25,${L} H-3 Q-16,${L} -16,${L - 14} Z`;
+    let pm = "";
+    if (art === "streifen") for (let y = 30; y < L; y += 15) pm += `<rect x="-20" y="${y}" width="64" height="6" fill="${c2}"/>`;
+    if (art === "punkte") for (let y = 30; y < L; y += 9) for (let xx = -12 + ((y / 9) % 2) * 4; xx < 40; xx += 8) pm += `<circle cx="${xx}" cy="${y}" r="1.8" fill="${c2}"/>`;
+    if (art === "nordisch") {
+      pm += `<rect x="-20" y="30" width="64" height="2" fill="${c2}"/><rect x="-20" y="48" width="64" height="2" fill="${c2}"/>`;
+      pm += `<path d="M-16,40 L-11,35 L-6,40 L-1,35 L4,40 L9,35 L14,40 M-16,40 L-11,45 L-6,40 L-1,45 L4,40 L9,45 L14,40" fill="none" stroke="${c2}" stroke-width="1.6"/>`;
+      pm += `<rect x="-20" y="${L - 48}" width="64" height="2" fill="${c2}"/>`;
+      for (let xx = -12; xx < 14; xx += 8) pm += `<rect x="${xx}" y="${L - 44}" width="3" height="3" fill="${c2}"/>`;
+    }
+    if (art === "stern") {
+      const cy = 22 + (L - 40) * 0.42;
+      pm += `<g stroke="${c2}" stroke-width="1.8" stroke-linecap="round" transform="translate(0,${cy.toFixed(1)})">` +
+        [0, 60, 120].map(a => `<line x1="0" y1="-9" x2="0" y2="9" transform="rotate(${a})"/>`).join("") +
+        [0, 60, 120, 180, 240, 300].map(a => `<path d="M-2.5,-9 L0,-6 L2.5,-9" fill="none" transform="rotate(${a})"/>`).join("") + `</g>`;
+    }
+    if (art === "herz") {
+      const cy = 22 + (L - 40) * 0.42;
+      pm += `<path d="M0,${cy + 7} C-11,${cy} -9,${cy - 8} 0,${cy - 3} C9,${cy - 8} 11,${cy} 0,${cy + 7} Z" fill="${c2}"/>`;
+    }
+    const ferse = `M-16,${L - 26} Q-16,${L} -3,${L} H5 V${L - 10} Q-6,${L - 12} -16,${L - 26} Z`;
+    const spitze = `M28,${L - 24.8} Q39,${L - 23} 39,${L - 12} Q39,${L} 25,${L} H22 Q27,${L - 12} 28,${L - 24.8} Z`;
+    let fell = "";
+    for (let xx = -17; xx <= 17; xx += 4.25) fell += `<circle cx="${xx.toFixed(1)}" cy="${(22 + zz() * 1.5).toFixed(1)}" r="${(2.6 + zz() * 1).toFixed(1)}" fill="#f2eee6"/>`;
+    s += `<g transform="translate(${x.toFixed(1)},198)">
+      <g class="pendel" style="animation-delay:-${(i * 1.37 % 9).toFixed(2)}s">
+        <path d="M-3,2 Q0,-12 3,2" fill="none" stroke="#d8cfbd" stroke-width="1.6"/>
+        <clipPath id="sk${i}"><path d="${body}"/></clipPath>
+        <path d="${body}" fill="${c1}"/>
+        <g clip-path="url(#sk${i})">${pm}<path d="${ferse}" fill="${c2}" opacity=".92"/><path d="${spitze}" fill="${c2}" opacity=".92"/>
+          <path d="${body}" fill="url(#strick)"/><path d="${body}" fill="url(#sockeSchatten)"/></g>
+        <path d="${body}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1"/>
+        <rect x="-18" y="0" width="36" height="22" rx="5" fill="#f4f1ea"/>${fell}
+        <rect x="-18" y="0" width="36" height="24" rx="5" fill="url(#fellSchatten)"/>
+        <rect x="-18" y="0" width="36" height="22" rx="5" fill="url(#sockeSchatten)" opacity=".7"/>
+      </g>
+      <path d="M-1.6,-16 V-6 Q-1.6,-1 2.5,-1 Q5.5,-1 5.5,-4" fill="none" stroke="url(#messing)" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="-5" y="-20" width="10" height="5" rx="1.5" fill="url(#messing)"/>
+    </g>`;
+  }
+  SOCKEN = s;
+})();
+
+
+// ---- Adventskranz ----
+const K = { cx: 500, cy: 106, rx: 132, ry: 25 };
+// Reihenfolge der Kerzen 1..4 im Uhrzeigersinn, Start vorne links
+const KERZEN_WINKEL = [115, 205, 295, 25];
+let kranzSchluessel = "";
+let flammen = [];
+function kranzBauen(stand) {
+  const teile = []; // [y, svg]
+  const gruen = ["#123b22","#18482a","#1e5532","#24633a","#2c7044","#0f3320","#3a7a4a"];
+  for (let i = 0; i < 1100; i++) {
+    const a = zz() * Math.PI * 2, rho = zz() * 2 - 1;
+    const x = K.cx + (K.rx + rho * 24) * Math.cos(a);
+    const y = K.cy + (K.ry + rho * 7) * Math.sin(a) - zz() * 14 + 4;
+    const len = 7 + zz() * 8;
+    const w = Math.atan2(K.ry * Math.cos(a), -K.rx * Math.sin(a)) * 180 / Math.PI + (zz() - 0.5) * 90;
+    const c = gruen[(zz() * gruen.length) | 0];
+    teile.push([y, `<line x1="0" y1="0" x2="${len.toFixed(1)}" y2="0" stroke="${c}" stroke-width="${(1.6 + zz()).toFixed(1)}" stroke-linecap="round" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${w.toFixed(0)})"/>`]);
+  }
+  // Beeren, Zapfen, Kugeln
+  for (let i = 0; i < 26; i++) {
+    const a = zz() * Math.PI * 2, rho = zz() * 1.6 - 0.8;
+    const x = K.cx + (K.rx + rho * 20) * Math.cos(a), y = K.cy + (K.ry + rho * 6) * Math.sin(a) - 8 - zz() * 4;
+    teile.push([y + 0.5, `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(3 + zz() * 1.6).toFixed(1)}" fill="url(#beere)"/>`]);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const x = K.cx + K.rx * Math.cos(a), y = K.cy + K.ry * Math.sin(a) - 8;
+    let z = `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(zz() * 60 - 30).toFixed(0)})"><ellipse rx="6" ry="9" fill="#5a3a1e"/>`;
+    for (let k = -6; k <= 6; k += 3) z += `<path d="M-6,${k} Q0,${k + 3} 6,${k}" fill="none" stroke="#2e1a0a" stroke-width="1.2"/>`;
+    teile.push([y + 1, z + `</g>`]);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.95;
+    const x = K.cx + (K.rx + 4) * Math.cos(a), y = K.cy + (K.ry + 2) * Math.sin(a) - 7;
+    const c = i % 2 ? "#d9b45a" : "#b3212c";
+    teile.push([y + 1, `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${c}"/><circle cx="${(x - 2.5).toFixed(1)}" cy="${(y - 2.5).toFixed(1)}" r="2" fill="#fff" opacity=".55"/>`]);
+  }
+  // Kerzen
+  KERZEN_WINKEL.forEach((wd, k) => {
+    const a = wd * Math.PI / 180;
+    const bx = K.cx + K.rx * Math.cos(a), by = K.cy + K.ry * Math.sin(a) - 4;
+    const an = k < stand.n;
+    let h = 64;
+    if (an) {
+      const tage = Math.max(0, (stand.tag - stand.s[k]) / 864e5);
+      h = 64 - 28 * Math.min(1, (tage + 1) / 30);
+    }
+    const top = by - h;
+    let z = `<g>`;
+    z += `<rect x="${(bx - 10).toFixed(1)}" y="${top.toFixed(1)}" width="20" height="${(h + 4).toFixed(1)}" fill="url(#wachs)"/>`;
+    z += `<ellipse cx="${bx.toFixed(1)}" cy="${top.toFixed(1)}" rx="10" ry="3.2" fill="${an ? "#7e1219" : "#c8323b"}"/>`;
+    if (an) {
+      z += `<ellipse cx="${bx.toFixed(1)}" cy="${(top + 0.6).toFixed(1)}" rx="7" ry="2" fill="#e0505a" opacity=".55"/>`;
+      z += `<path d="M${(bx + 4).toFixed(1)},${(top + 1).toFixed(1)} q2,0 2,6 q0,5 -1.5,5 q-1.5,0 -1.5,-4 Z" fill="#c8323b"/>`;
+      z += `<path d="M${(bx - 8).toFixed(1)},${(top + 1).toFixed(1)} q1.6,0 1.6,9 q0,3 -1.2,3 q-1.2,0 -1.2,-3 Z" fill="#b3212c"/>`;
+    }
+    z += `<path d="M${bx.toFixed(1)},${(top - 0.5).toFixed(1)} q-0.6,-4 0.8,-${an ? 7 : 6}" fill="none" stroke="#1a1410" stroke-width="1.6" stroke-linecap="round"/>`;
+    if (an) {
+      flammen.push({ x: bx, y: top - 3 });
+    }
+    teile.push([by + 2, z + `</g>`]);
+  });
+  teile.sort((a, b) => a[0] - b[0]);
+  const unter = `<ellipse cx="${K.cx}" cy="${K.cy + 2}" rx="${K.rx + 4}" ry="${K.ry + 4}" fill="none" stroke="#0c2414" stroke-width="30"/>` +
+    `<ellipse cx="${K.cx}" cy="${K.cy + 22}" rx="${K.rx + 26}" ry="14" fill="#000" opacity=".35"/>`;
+  document.getElementById("kranz").innerHTML = unter + teile.map(t => t[1]).join("");
+}
+
+// ================= Deko je Szene (statische SVGs, einmal pro Tag gebaut) =================
+const F = n => (+n).toFixed(1);
+// Flammen (Kerzen, Laternen) landen als HTML-Divs ueber dem Kamin, damit kein grosses SVG neu gezeichnet wird
+function kerze(x, base, w, h, farbe, an, schatten) {
+  const top = base - h;
+  let z = `<rect x="${F(x - w / 2)}" y="${F(top)}" width="${F(w)}" height="${F(h)}" rx="2" fill="${farbe}"/>`;
+  z += `<rect x="${F(x - w / 2)}" y="${F(top)}" width="${F(w * 0.3)}" height="${F(h)}" fill="#000" opacity=".18"/>`;
+  z += `<rect x="${F(x + w * 0.2)}" y="${F(top)}" width="${F(w * 0.12)}" height="${F(h)}" fill="#fff" opacity=".18"/>`;
+  z += `<ellipse cx="${F(x)}" cy="${F(top)}" rx="${F(w / 2)}" ry="${F(w * 0.15)}" fill="${farbe}" opacity=".9"/>`;
+  z += `<path d="M${F(x)},${F(top)} q-0.6,-4 0.8,-6" stroke="#1a1410" stroke-width="1.5" fill="none"/>`;
+  if (an) flammen.push({ x, y: top - 3 });
+  return z;
+}
+function vase(x, base, w, h, farbe, glas) {
+  const t = base - h;
+  let z = `<path d="M${F(x - w * 0.32)},${F(t)} Q${F(x - w * 0.28)},${F(t + h * 0.18)} ${F(x - w * 0.5)},${F(t + h * 0.45)} Q${F(x - w * 0.56)},${F(base - 4)} ${F(x - w * 0.36)},${F(base)} H${F(x + w * 0.36)} Q${F(x + w * 0.56)},${F(base - 4)} ${F(x + w * 0.5)},${F(t + h * 0.45)} Q${F(x + w * 0.28)},${F(t + h * 0.18)} ${F(x + w * 0.32)},${F(t)} Z" fill="${farbe}" ${glas ? 'opacity=".55"' : ""}/>`;
+  z += `<ellipse cx="${F(x)}" cy="${F(t)}" rx="${F(w * 0.32)}" ry="${F(w * 0.07)}" fill="#000" opacity=".35"/>`;
+  z += `<path d="M${F(x + w * 0.22)},${F(t + h * 0.2)} Q${F(x + w * 0.36)},${F(t + h * 0.5)} ${F(x + w * 0.2)},${F(base - 6)}" stroke="#fff" stroke-width="${F(w * 0.05)}" fill="none" opacity=".25"/>`;
+  return z;
+}
+function blume(x, y, r, farbe, mitte, n = 6) {
+  let z = "";
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; z += `<ellipse cx="${F(x + Math.cos(a) * r * 0.6)}" cy="${F(y + Math.sin(a) * r * 0.6)}" rx="${F(r * 0.55)}" ry="${F(r * 0.32)}" transform="rotate(${F(a * 57.3)} ${F(x + Math.cos(a) * r * 0.6)} ${F(y + Math.sin(a) * r * 0.6)})" fill="${farbe}"/>`; }
+  return z + `<circle cx="${F(x)}" cy="${F(y)}" r="${F(r * 0.3)}" fill="${mitte}"/>`;
+}
+function tulpe(x, y, farbe, s = 1) {
+  return `<path d="M${F(x - 7 * s)},${F(y)} Q${F(x - 8 * s)},${F(y - 14 * s)} ${F(x - 3 * s)},${F(y - 16 * s)} L${F(x)},${F(y - 10 * s)} L${F(x + 3 * s)},${F(y - 16 * s)} Q${F(x + 8 * s)},${F(y - 14 * s)} ${F(x + 7 * s)},${F(y)} Q${F(x)},${F(y + 5 * s)} ${F(x - 7 * s)},${F(y)} Z" fill="${farbe}"/>` +
+    `<path d="M${F(x - 2 * s)},${F(y - 2 * s)} Q${F(x)},${F(y - 12 * s)} ${F(x + 2 * s)},${F(y - 2 * s)}" fill="#fff" opacity=".18"/>`;
+}
+function stiel(x1, y1, x2, y2, farbe = "#3f7a34", b = 2) {
+  return `<path d="M${F(x1)},${F(y1)} Q${F((x1 + x2) / 2 + (x2 - x1) * 0.3)},${F((y1 + y2) / 2)} ${F(x2)},${F(y2)}" stroke="${farbe}" stroke-width="${b}" fill="none" stroke-linecap="round"/>`;
+}
+function blatt(x, y, l, w, winkel, farbe) {
+  return `<path d="M0,0 Q${F(l * 0.5)},${F(-w)} ${F(l)},0 Q${F(l * 0.5)},${F(w)} 0,0 Z" fill="${farbe}" transform="translate(${F(x)},${F(y)}) rotate(${F(winkel)})"/>` +
+    `<path d="M0,0 L${F(l * 0.9)},0" stroke="#000" stroke-opacity=".25" stroke-width=".8" transform="translate(${F(x)},${F(y)}) rotate(${F(winkel)})"/>`;
+}
+function kuerbis(x, base, r, farbe = "#e07a1f", gesicht = false, hut = false) {
+  const cy = base - r * 0.8;
+  let z = `<ellipse cx="${F(x)}" cy="${F(base - 2)}" rx="${F(r * 1.1)}" ry="${F(r * 0.15)}" fill="#000" opacity=".3"/>`;
+  [[-0.6, 0.55], [0.6, 0.55], [-0.3, 0.7], [0.3, 0.7], [0, 0.75]].forEach(([dx, rw]) => {
+    z += `<ellipse cx="${F(x + dx * r)}" cy="${F(cy)}" rx="${F(r * rw)}" ry="${F(r * 0.8)}" fill="${farbe}" stroke="#000" stroke-opacity=".18"/>`;
+  });
+  z += `<ellipse cx="${F(x - r * 0.25)}" cy="${F(cy - r * 0.35)}" rx="${F(r * 0.2)}" ry="${F(r * 0.3)}" fill="#fff" opacity=".12"/>`;
+  z += `<path d="M${F(x)},${F(cy - r * 0.75)} q${F(-r * 0.05)},${F(-r * 0.3)} ${F(r * 0.15)},${F(-r * 0.4)}" stroke="#4a5a22" stroke-width="${F(r * 0.14)}" fill="none" stroke-linecap="round"/>`;
+  if (gesicht) {
+    const g = "#ffcc4a";
+    z += `<path d="M${F(x - r * 0.5)},${F(cy - r * 0.1)} l${F(r * 0.18)},${F(-r * 0.3)} l${F(r * 0.18)},${F(r * 0.3)} Z M${F(x + r * 0.14)},${F(cy - r * 0.1)} l${F(r * 0.18)},${F(-r * 0.3)} l${F(r * 0.18)},${F(r * 0.3)} Z" fill="${g}"/>`;
+    z += `<path d="M${F(x - r * 0.08)},${F(cy + r * 0.05)} l${F(r * 0.08)},${F(-r * 0.14)} l${F(r * 0.08)},${F(r * 0.14)} Z" fill="${g}"/>`;
+    z += `<path d="M${F(x - r * 0.55)},${F(cy + r * 0.2)} Q${F(x)},${F(cy + r * 0.65)} ${F(x + r * 0.55)},${F(cy + r * 0.2)} l${F(-r * 0.12)},${F(r * 0.12)} l${F(-r * 0.12)},${F(-r * 0.08)} l${F(-r * 0.12)},${F(r * 0.12)} l${F(-r * 0.12)},${F(-r * 0.08)} l${F(-r * 0.12)},${F(r * 0.12)} l${F(-r * 0.12)},${F(-r * 0.08)} l${F(-r * 0.12)},${F(r * 0.12)} Z" fill="${g}"/>`;
+  }
+  if (hut) {
+    z += `<ellipse cx="${F(x)}" cy="${F(cy - r * 0.72)}" rx="${F(r * 0.9)}" ry="${F(r * 0.16)}" fill="#1a1420"/>`;
+    z += `<path d="M${F(x - r * 0.45)},${F(cy - r * 0.75)} L${F(x + r * 0.1)},${F(cy - r * 2.1)} Q${F(x + r * 0.5)},${F(cy - r * 2.2)} ${F(x + r * 0.7)},${F(cy - r * 1.8)} L${F(x + r * 0.45)},${F(cy - r * 0.75)} Z" fill="#1a1420"/>`;
+    z += `<rect x="${F(x - r * 0.43)}" y="${F(cy - r * 0.98)}" width="${F(r * 0.86)}" height="${F(r * 0.16)}" fill="#7a3fa0"/>`;
+  }
+  return z;
+}
+function ei(x, y, rx, farbe, muster, drehung = 0) {
+  const ry = rx * 1.3;
+  let z = `<g transform="rotate(${F(drehung)} ${F(x)} ${F(y)})"><ellipse cx="${F(x)}" cy="${F(y)}" rx="${F(rx)}" ry="${F(ry)}" fill="${farbe}"/>`;
+  if (muster === 1) z += `<path d="M${F(x - rx)},${F(y)} q${F(rx / 2)},${F(-rx / 2)} ${F(rx)},0 t${F(rx)},0" stroke="#fff" stroke-width="${F(rx * 0.18)}" fill="none" opacity=".8"/>`;
+  if (muster === 2) for (let i = -1; i <= 1; i++) z += `<circle cx="${F(x + i * rx * 0.5)}" cy="${F(y + (i % 2) * rx * 0.4)}" r="${F(rx * 0.14)}" fill="#fff" opacity=".85"/>`;
+  if (muster === 3) z += `<rect x="${F(x - rx)}" y="${F(y - rx * 0.2)}" width="${F(rx * 2)}" height="${F(rx * 0.35)}" fill="#fff" opacity=".7"/>`;
+  return z + `<ellipse cx="${F(x - rx * 0.35)}" cy="${F(y - ry * 0.4)}" rx="${F(rx * 0.25)}" ry="${F(ry * 0.3)}" fill="#fff" opacity=".3"/></g>`;
+}
+function laterne(x, base, h) {
+  const w = h * 0.5, t = base - h;
+  let z = `<rect x="${F(x - w / 2)}" y="${F(base - 6)}" width="${F(w)}" height="6" fill="#1b1b1b"/>`;
+  z += `<rect x="${F(x - w / 2 + 3)}" y="${F(t + 12)}" width="${F(w - 6)}" height="${F(h - 18)}" fill="#ffcf7a" opacity=".22"/>`;
+  z += `<path d="M${F(x - w / 2 + 3)},${F(t + 12)} V${F(base - 6)} M${F(x + w / 2 - 3)},${F(t + 12)} V${F(base - 6)} M${F(x)},${F(t + 12)} V${F(base - 6)}" stroke="#1b1b1b" stroke-width="2.5"/>`;
+  z += `<path d="M${F(x - w / 2 - 2)},${F(t + 12)} L${F(x)},${F(t)} L${F(x + w / 2 + 2)},${F(t + 12)} Z" fill="#1b1b1b"/>`;
+  z += `<circle cx="${F(x)}" cy="${F(t - 4)}" r="4" fill="none" stroke="#1b1b1b" stroke-width="2"/>`;
+  z += kerze(x, base - 6, w * 0.35, h * 0.28, "#f3ead8", true);
+  return z;
+}
+function schatten(x, base, rx) { return `<ellipse cx="${F(x)}" cy="${F(base)}" rx="${F(rx)}" ry="4" fill="#000" opacity=".3"/>`; }
+
+// ---- Auf dem Sims (Oberkante y = 136) ----
+const SIMS = 136;
+function simsDeko(art) {
+  let z = "";
+  if (art === "silvester") {
+    const j = jetzt().getMonth() === 11 ? jetzt().getFullYear() + 1 : jetzt().getFullYear();
+    z += `<defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b0"/><stop offset=".45" stop-color="#e2b84a"/><stop offset="1" stop-color="#8a6420"/></linearGradient></defs>`;
+    z += `<text x="500" y="${SIMS - 2}" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="86" fill="url(#gold)" stroke="#5a3e10" stroke-width="1.5">${j}</text>`;
+    // Sektkuehler
+    z += schatten(300, SIMS, 40);
+    z += `<path d="M268,${SIMS - 58} L276,${SIMS} H324 L332,${SIMS - 58} Z" fill="#b8c2cc"/><rect x="266" y="${SIMS - 62}" width="68" height="6" rx="3" fill="#dfe6ec"/>`;
+    z += `<path d="M300,${SIMS - 130} v24 q-12,6 -12,22 v34 h24 v-34 q0,-16 -12,-22 Z" fill="#1d3a22"/><rect x="295" y="${SIMS - 136}" width="10" height="12" fill="#e2b84a"/>`;
+    z += `<rect x="290" y="${SIMS - 92}" width="20" height="16" fill="#f1e6c8"/>`;
+    // Glaeser
+    [[680, -8], [712, 10]].forEach(([x, r]) => {
+      z += `<g transform="rotate(${r} ${x} ${SIMS})"><path d="M${x - 9},${SIMS - 70} Q${x},${SIMS - 30} ${x + 9},${SIMS - 70} Z" fill="#f3d77a" opacity=".85"/>` +
+        `<path d="M${x - 10},${SIMS - 72} Q${x},${SIMS - 24} ${x + 10},${SIMS - 72}" stroke="#fff" stroke-opacity=".6" fill="none"/>` +
+        `<path d="M${x},${SIMS - 38} V${SIMS - 2}" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><ellipse cx="${x}" cy="${SIMS - 1}" rx="10" ry="2.5" fill="#fff" opacity=".6"/></g>`;
+    });
+    for (let i = 0; i < 40; i++) z += `<rect x="${F(140 + zz() * 720)}" y="${F(SIMS - 2 - zz() * 4)}" width="4" height="2" fill="${["#e2b84a", "#c8323b", "#3a7bd5", "#f2f2f2"][i % 4]}" transform="rotate(${F(zz() * 180)} ${F(500)} ${SIMS})" opacity=".0"/>`;
+    for (let i = 0; i < 40; i++) { const x = 140 + zz() * 720; z += `<rect x="${F(x)}" y="${F(SIMS - 3)}" width="5" height="2.5" fill="${["#e2b84a", "#c8323b", "#3a7bd5", "#f2f2f2"][i % 4]}" transform="rotate(${F(zz() * 180)} ${F(x)} ${SIMS - 2})"/>`; }
+    z += kerze(170, SIMS, 16, 52, "#f3ead8", true) + kerze(198, SIMS, 14, 36, "#f3ead8", true);
+    z += kerze(802, SIMS, 14, 40, "#f3ead8", true) + kerze(828, SIMS, 16, 58, "#f3ead8", true);
+  }
+  if (art === "winter") {
+    z += schatten(300, SIMS, 34) + laterne(300, SIMS, 96);
+    z += schatten(700, SIMS, 28) + laterne(700, SIMS, 74);
+    z += kerze(470, SIMS, 22, 70, "#f3ead8", true) + kerze(504, SIMS, 22, 52, "#f3ead8", true) + kerze(536, SIMS, 22, 38, "#f3ead8", true);
+    [[380, 0], [404, 30], [610, -20], [630, 10]].forEach(([x, r]) => {
+      z += `<g transform="translate(${x},${SIMS - 10}) rotate(${r})"><ellipse rx="8" ry="12" fill="#6a4426"/>` + [-8, -4, 0, 4, 8].map(k => `<path d="M-8,${k} Q0,${k + 4} 8,${k}" stroke="#3a2412" fill="none" stroke-width="1.3"/>`).join("") + `</g>`;
+    });
+    for (let i = 0; i < 30; i++) { const x = 330 + zz() * 340; z += stiel(x, SIMS - 2, x + (zz() - 0.5) * 30, SIMS - 8 - zz() * 10, "#2c5a3a", 2.2); }
+  }
+  if (art === "fruehling" || art === "pfingsten") {
+    z += schatten(500, SIMS, 40) + vase(500, SIMS, 60, 70, art === "pfingsten" ? "#e8eef2" : "#6fa4c8");
+    const farben = art === "pfingsten" ? ["#f0a3c0", "#e77fa6", "#f6c6d8", "#d9628c"] : ["#e5384a", "#f2c230", "#f07a2a", "#f2f0ea", "#c4407a"];
+    for (let i = 0; i < 9; i++) {
+      const tx = 500 + (i - 4) * 14 + (zz() - 0.5) * 8, ty = SIMS - 110 - Math.abs(i - 4) * -6 - zz() * 24;
+      z += stiel(500 + (i - 4) * 3, SIMS - 66, tx, ty + 4, "#3f7a34", 2.4);
+      z += blatt(500 + (i - 4) * 4, SIMS - 76, 26, 5, -90 + (i - 4) * 12, "#4f8a3c");
+      z += art === "pfingsten" ? blume(tx, ty, 11, farben[i % 4], "#f6e08a", 8) + blume(tx, ty, 6, farben[(i + 1) % 4], "#f6e08a", 6) : tulpe(tx, ty + 4, farben[i % farben.length], 1.15);
+    }
+    [[260, "#b86a3a"], [740, "#b86a3a"]].forEach(([x, c]) => {
+      z += schatten(x, SIMS, 26) + `<path d="M${x - 20},${SIMS - 34} L${x - 15},${SIMS} H${x + 15} L${x + 20},${SIMS - 34} Z" fill="${c}"/><rect x="${x - 22}" y="${SIMS - 38}" width="44" height="7" rx="2" fill="#c97a45"/>`;
+      for (let k = 0; k < 7; k++) z += blatt(x, SIMS - 38, 16 + zz() * 8, 5, -160 + k * 23, "#4f8a3c");
+      for (let k = 0; k < 4; k++) z += blume(x - 12 + k * 8, SIMS - 52 - zz() * 8, 5, "#f6f2fa", "#f2c230", 5);
+    });
+    z += kerze(380, SIMS, 16, 44, "#f3ead8", false) + kerze(620, SIMS, 16, 34, "#f3ead8", false);
+  }
+  if (art === "ostern") {
+    // Nest mit Eiern
+    z += schatten(500, SIMS, 70);
+    for (let i = 0; i < 80; i++) { const a = zz() * Math.PI; z += `<path d="M${F(500 - 62 * Math.cos(a))},${F(SIMS - 8 - zz() * 18)} q${F((zz() - 0.5) * 30)},${F(-6 + zz() * 12)} ${F((zz() - 0.5) * 60)},${F((zz() - 0.5) * 8)}" stroke="${["#a8833a", "#c9a24f", "#8a6a2a"][i % 3]}" stroke-width="1.6" fill="none"/>`; }
+    [["#e5384a", 1, -10], ["#f2c230", 2, 8], ["#3a7bd5", 3, -4], ["#5aa84a", 1, 12], ["#c4407a", 2, -8]].forEach(([c, mu, r], i) => { z += ei(456 + i * 22, SIMS - 30 - (i % 2) * 6, 11, c, mu, r); });
+    for (let i = 0; i < 50; i++) { const x = 440 + zz() * 120; z += `<path d="M${F(x)},${F(SIMS - 4)} q${F((zz() - 0.5) * 16)},${F(-4)} ${F((zz() - 0.5) * 26)},${F(-zz() * 10)}" stroke="#c9a24f" stroke-width="1.4" fill="none"/>`; }
+    // Keramik-Hase
+    const hx = 290;
+    z += schatten(hx, SIMS, 36);
+    z += `<ellipse cx="${hx}" cy="${SIMS - 26}" rx="32" ry="26" fill="#f2efe8"/><ellipse cx="${hx + 26}" cy="${SIMS - 54}" rx="16" ry="15" fill="#f2efe8"/>`;
+    z += `<ellipse cx="${hx + 20}" cy="${SIMS - 88}" rx="6" ry="22" fill="#f2efe8" transform="rotate(-12 ${hx + 20} ${SIMS - 88})"/><ellipse cx="${hx + 33}" cy="${SIMS - 86}" rx="6" ry="21" fill="#f2efe8" transform="rotate(14 ${hx + 33} ${SIMS - 86})"/>`;
+    z += `<ellipse cx="${hx + 20}" cy="${SIMS - 88}" rx="2.5" ry="15" fill="#f0b9c2" transform="rotate(-12 ${hx + 20} ${SIMS - 88})"/><ellipse cx="${hx + 33}" cy="${SIMS - 86}" rx="2.5" ry="14" fill="#f0b9c2" transform="rotate(14 ${hx + 33} ${SIMS - 86})"/>`;
+    z += `<circle cx="${hx + 32}" cy="${SIMS - 57}" r="2" fill="#333"/><circle cx="${hx + 41}" cy="${SIMS - 51}" r="2" fill="#e88a9a"/><circle cx="${hx - 30}" cy="${SIMS - 20}" r="9" fill="#fff"/>`;
+    z += `<ellipse cx="${hx - 6}" cy="${SIMS - 34}" rx="20" ry="16" fill="#000" opacity=".06"/>`;
+    // Tulpen rechts
+    z += schatten(720, SIMS, 30) + vase(720, SIMS, 46, 56, "#f2efe8");
+    for (let i = 0; i < 6; i++) { const tx = 720 + (i - 2.5) * 13, ty = SIMS - 96 - zz() * 22; z += stiel(720 + (i - 2.5) * 3, SIMS - 52, tx, ty + 4) + tulpe(tx, ty + 4, ["#f2c230", "#e5384a", "#f07aa0"][i % 3], 1.1); }
+    z += kerze(390, SIMS, 16, 40, "#f6e9a8", true) + kerze(620, SIMS, 16, 52, "#f6e9a8", true);
+  }
+  if (art === "sommer") {
+    z += schatten(500, SIMS, 34) + vase(500, SIMS, 56, 64, "#e9e2cf");
+    for (let i = 0; i < 7; i++) { const tx = 500 + (i - 3) * 16, ty = SIMS - 104 - zz() * 30; z += stiel(500 + (i - 3) * 3, SIMS - 60, tx, ty, "#4a7a2e", 2.5) + blume(tx, ty, 10, "#ffffff", "#f2c230", 12); }
+    // Muscheln und Windlichter
+    [[300, "#f1dcc8"], [336, "#f6e8de"], [664, "#efd2c0"]].forEach(([x, c]) => {
+      z += `<path d="M${x - 14},${SIMS} Q${x},${SIMS - 26} ${x + 14},${SIMS} Z" fill="${c}"/>` + [-8, -3, 2, 7].map(k => `<path d="M${x},${SIMS - 2} L${x + k * 1.6},${SIMS - 18}" stroke="#c9a68a" stroke-width="1"/>`).join("");
+    });
+    [[230, 46], [770, 40]].forEach(([x, h]) => {
+      z += schatten(x, SIMS, 20) + `<rect x="${x - 16}" y="${SIMS - h}" width="32" height="${h}" rx="4" fill="#cfe4ea" opacity=".45"/>` + kerze(x, SIMS - 2, 16, h * 0.5, "#f3ead8", true);
+    });
+  }
+  if (art === "herbst") {
+    z += kuerbis(420, SIMS, 32, "#e07a1f") + kuerbis(470, SIMS, 22, "#f0e8d8") + kuerbis(560, SIMS, 26, "#c9622a") + kuerbis(600, SIMS, 15, "#7a8a3a");
+    [[330, "#b3212c"], [348, "#d4a017"], [640, "#a8262f"]].forEach(([x, c]) => { z += `<circle cx="${x}" cy="${SIMS - 10}" r="10" fill="${c}"/><circle cx="${x - 3}" cy="${SIMS - 13}" r="3" fill="#fff" opacity=".3"/><path d="M${x},${SIMS - 20} l2,-6" stroke="#4a2c18" stroke-width="2"/>`; });
+    for (let i = 0; i < 14; i++) z += blatt(380 + zz() * 260, SIMS - 3, 16, 6, -170 + zz() * 160, ["#c9622a", "#d4a017", "#a8262f", "#8a4a1a"][i % 4]);
+    z += schatten(250, SIMS, 26) + laterne(250, SIMS, 80) + schatten(760, SIMS, 26) + laterne(760, SIMS, 64);
+  }
+  if (art === "halloween") {
+    z += kuerbis(500, SIMS, 40, "#e8701a", true) + kuerbis(420, SIMS, 26, "#d9661a", true) + kuerbis(580, SIMS, 22, "#e8701a", true);
+    leuchtPunkte.push([500, SIMS - 32, 60], [420, SIMS - 21, 40], [580, SIMS - 18, 34]);
+    // Totenkopf
+    z += `<g transform="translate(300,${SIMS})"><ellipse cx="0" cy="-26" rx="22" ry="22" fill="#e9e2d0"/><rect x="-12" y="-12" width="24" height="12" rx="3" fill="#e9e2d0"/>` +
+      `<ellipse cx="-8" cy="-26" rx="6" ry="7" fill="#1a1410"/><ellipse cx="8" cy="-26" rx="6" ry="7" fill="#1a1410"/><path d="M-3,-14 L0,-19 L3,-14 Z" fill="#1a1410"/>` +
+      [-8, -3, 2, 7].map(k => `<rect x="${k}" y="-8" width="3" height="6" fill="#1a1410" opacity=".6"/>`).join("") + `</g>`;
+    z += kerze(220, SIMS, 18, 64, "#2a2a2a", true) + kerze(246, SIMS, 16, 44, "#5a2a6a", true) + kerze(760, SIMS, 18, 56, "#2a2a2a", true) + kerze(786, SIMS, 16, 38, "#5a2a6a", true);
+    // Wachs-Tropfen
+    // Spinnennetz in der rechten Ecke
+    z += `<g stroke="#e8e8e8" stroke-opacity=".5" stroke-width="1" fill="none">` + [0, 15, 30, 45, 60, 75, 90].map(a => `<path d="M1000,${SIMS} l${F(-Math.cos(a / 57.3) * 120)},${F(-Math.sin(a / 57.3) * 120)}"/>`).join("") +
+      [30, 60, 90, 115].map(r => `<path d="M${1000 - r},${SIMS} ` + [15, 30, 45, 60, 75, 90].map(a => `Q${F(1000 - Math.cos((a - 7.5) / 57.3) * r * 0.86)},${F(SIMS - Math.sin((a - 7.5) / 57.3) * r * 0.86)} ${F(1000 - Math.cos(a / 57.3) * r)},${F(SIMS - Math.sin(a / 57.3) * r)}`).join(" ") + `"/>`).join("") + `</g>`;
+  }
+  return z;
+}
+
+// ---- Unter dem Sims haengend (ab y = 196) ----
+function bogen(x0, x1, y0, tiefe) { const xm = (x0 + x1) / 2; return { d: `M${x0},${y0} Q${xm},${y0 + tiefe * 2} ${x1},${y0}`, p: t => ({ x: x0 + (x1 - x0) * t, y: y0 + tiefe * 4 * t * (1 - t) }) }; }
+function haengDeko(art) {
+  let z = "";
+  const boegen = [[70, 290], [290, 500], [500, 710], [710, 930]].map(([a, b]) => bogen(a, b, 198, 36));
+  const gruenGirlande = (farben) => {
+    let s = "";
+    boegen.forEach(b => {
+      s += `<path d="${b.d}" stroke="#1f4a2c" stroke-width="16" fill="none" stroke-linecap="round"/>`;
+      for (let i = 0; i < 70; i++) { const p = b.p(zz()); s += `<path d="M${F(p.x)},${F(p.y)} l${F((zz() - 0.5) * 22)},${F((zz() - 0.5) * 18)}" stroke="${["#2c7044", "#1e5532", "#3a8050"][i % 3]}" stroke-width="2.2" stroke-linecap="round"/>`; }
+      if (farben) for (let i = 0; i < 7; i++) { const p = b.p((i + 0.5) / 7); s += blume(p.x, p.y + (zz() - 0.5) * 6, 7, farben[i % farben.length], "#f6e08a", 5); }
+    });
+    return s;
+  };
+  if (art === "socken") return SOCKEN;
+  if (art === "blumen") z += gruenGirlande(["#f4f0fa", "#f0a3c0", "#f2c230", "#c4a4e8"]);
+  if (art === "laub") {
+    boegen.forEach(b => {
+      z += `<path d="${b.d}" stroke="#6a4a2a" stroke-width="2" fill="none"/>`;
+      for (let i = 0; i < 22; i++) { const p = b.p((i + 0.5) / 22); z += blatt(p.x, p.y, 18, 7, 60 + zz() * 60, ["#c9622a", "#d4a017", "#a8262f", "#e08a2a", "#8a4a1a"][(i + (zz() * 2 | 0)) % 5]); }
+      for (let i = 0; i < 3; i++) { const p = b.p(0.25 + i * 0.25); z += `<ellipse cx="${F(p.x)}" cy="${F(p.y + 8)}" rx="6" ry="8" fill="#7a4a20"/><path d="M${F(p.x - 6)},${F(p.y + 3)} h12" stroke="#4a2c10" stroke-width="3"/>`; }
+    });
+  }
+  if (art === "wimpelBunt" || art === "wimpelDE") {
+    const farben = art === "wimpelDE" ? ["#1a1a1a", "#d0161e", "#f2c200"] : ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a", "#f07a2a", "#c4407a"];
+    boegen.forEach((b, bi) => {
+      z += `<path d="${b.d}" stroke="#e8e0cc" stroke-width="1.6" fill="none"/>`;
+      for (let i = 0; i < 6; i++) {
+        const t0 = (i + 0.1) / 6, t1 = (i + 0.9) / 6, p0 = b.p(t0), p1 = b.p(t1), pm = b.p((t0 + t1) / 2);
+        z += `<path d="M${F(p0.x)},${F(p0.y)} L${F(p1.x)},${F(p1.y)} L${F(pm.x)},${F(pm.y + 34)} Z" fill="${farben[(i + bi * 6) % farben.length]}"/>`;
+        z += `<path d="M${F(p0.x)},${F(p0.y)} L${F(pm.x)},${F(pm.y + 34)} L${F(pm.x)},${F(pm.y)} Z" fill="#000" opacity=".12"/>`;
+      }
+    });
+  }
+  if (art === "eier") {
+    const farben = ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a", "#c4407a", "#f07a2a"];
+    for (let i = 0; i < 15; i++) {
+      const x = 110 + i * 55, l = 30 + ((i * 7) % 4) * 22;
+      z += `<path d="M${x},196 V${196 + l}" stroke="#e8d8b0" stroke-width="1.2"/>` + ei(x, 196 + l + 14, 11, farben[i % 6], 1 + (i % 3), 0);
+    }
+    z += gruenGirlande(null).replace(/stroke-width="16"/g, 'stroke-width="8"');
+  }
+  if (art === "lichterkette" || art === "lampions") {
+    boegen.forEach(b => {
+      z += `<path d="${b.d}" stroke="#2a2a2a" stroke-width="1.4" fill="none"/>`;
+      if (art === "lichterkette") for (let i = 0; i < 12; i++) { const p = b.p((i + 0.5) / 12); z += `<circle cx="${F(p.x)}" cy="${F(p.y + 5)}" r="9" fill="#ffd890" opacity=".25"/><circle cx="${F(p.x)}" cy="${F(p.y + 5)}" r="3.5" fill="#fff1c8"/>`; }
+      else for (let i = 0; i < 3; i++) {
+        const p = b.p((i + 0.5) / 3), c = ["#e5384a", "#f2c230", "#3a7bd5", "#f07a2a", "#5aa84a"][(i + Math.round(p.x)) % 5], r = 20;
+        z += `<path d="M${F(p.x)},${F(p.y)} v10" stroke="#2a2a2a"/><circle cx="${F(p.x)}" cy="${F(p.y + 10 + r)}" r="${r}" fill="${c}"/>` +
+          [-0.6, -0.2, 0.2, 0.6].map(k => `<ellipse cx="${F(p.x)}" cy="${F(p.y + 10 + r)}" rx="${F(r * Math.abs(k) * 1.4)}" ry="${r}" fill="none" stroke="#000" stroke-opacity=".12"/>`).join("") +
+          `<rect x="${F(p.x - 7)}" y="${F(p.y + 8)}" width="14" height="4" fill="#2a2a2a"/><rect x="${F(p.x - 7)}" y="${F(p.y + 8 + r * 2)}" width="14" height="4" fill="#2a2a2a"/>` +
+          `<circle cx="${F(p.x)}" cy="${F(p.y + 10 + r)}" r="${r * 1.6}" fill="${c}" opacity=".12"/>`;
+      }
+    });
+  }
+  if (art === "luftschlangen") {
+    boegen.forEach(b => {
+      z += `<path d="${b.d}" stroke="#e2b84a" stroke-width="7" fill="none" stroke-dasharray="2 3"/><path d="${b.d}" stroke="#fff2b0" stroke-width="2" fill="none" opacity=".7"/>`;
+      for (let i = 0; i < 4; i++) { const p = b.p((i + 0.5) / 4); z += `<path d="M${F(p.x)},${F(p.y)} l-8,14 l8,-4 l8,4 Z" fill="#e2b84a"/><circle cx="${F(p.x)}" cy="${F(p.y + 22)}" r="9" fill="#c0c8d0"/><circle cx="${F(p.x - 3)}" cy="${F(p.y + 19)}" r="2.5" fill="#fff" opacity=".8"/>`; }
+    });
+    for (let i = 0; i < 16; i++) {
+      const x = 90 + i * 54 + zz() * 20, l = 60 + zz() * 70, c = ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a", "#c4407a", "#e8e8e8"][i % 6];
+      let d = `M${F(x)},198`; for (let y = 198; y < 198 + l; y += 8) d += ` q${F(8 * (y % 16 ? 1 : -1))},4 0,8`;
+      z += `<path d="${d}" stroke="${c}" stroke-width="2.4" fill="none"/>`;
+    }
+  }
+  if (art === "fledermaus") {
+    const fm = (x, y, s, haengend) => haengend
+      ? `<g transform="translate(${F(x)},${F(y)}) scale(${s})"><path d="M0,0 v6" stroke="#111"/><path d="M-7,6 Q-9,18 -4,30 Q0,34 4,30 Q9,18 7,6 Z" fill="#141018"/><path d="M-4,30 l-2,6 l4,-3 l2,4 l2,-4 l4,3 l-2,-6" fill="#141018"/><circle cx="-2" cy="27" r="1" fill="#e8a020"/><circle cx="2" cy="27" r="1" fill="#e8a020"/></g>`
+      : `<g transform="translate(${F(x)},${F(y)}) scale(${s})"><path d="M0,0 Q-10,-10 -26,-6 Q-20,-2 -22,4 Q-14,0 -10,6 Q-5,2 0,6 Q5,2 10,6 Q14,0 22,4 Q20,-2 26,-6 Q10,-10 0,0 Z" fill="#141018"/><circle cx="0" cy="1" r="4" fill="#141018"/></g>`;
+    for (let i = 0; i < 9; i++) z += fm(130 + i * 92 + zz() * 20, 192, 1.2 + zz() * 0.4, true);
+    z += fm(200, 290, 1.4, false) + fm(820, 270, 1.1, false);
+    z += `<g stroke="#e8e8e8" stroke-opacity=".45" stroke-width="1" fill="none">` + [0, 18, 36, 54, 72, 90].map(a => `<path d="M60,192 l${F(Math.cos(a / 57.3) * 110)},${F(Math.sin(a / 57.3) * 110)}"/>`).join("") +
+      [30, 60, 95].map(r => `<path d="M${60 + r},192 ` + [18, 36, 54, 72, 90].map(a => `Q${F(60 + Math.cos((a - 9) / 57.3) * r * 0.85)},${F(192 + Math.sin((a - 9) / 57.3) * r * 0.85)} ${F(60 + Math.cos(a / 57.3) * r)},${F(192 + Math.sin(a / 57.3) * r)}`).join(" ") + `"/>`).join("") + `</g>`;
+    const wimpel = ["#e8701a", "#141018"];
+    boegen.forEach((b, bi) => { for (let i = 0; i < 5; i++) { const t0 = (i + 0.15) / 5, t1 = (i + 0.85) / 5, p0 = b.p(t0), p1 = b.p(t1), pm = b.p((t0 + t1) / 2); z += `<path d="M${F(p0.x)},${F(p0.y)} L${F(p1.x)},${F(p1.y)} L${F(pm.x)},${F(pm.y + 26)} Z" fill="${wimpel[(i + bi) % 2]}"/>`; } });
+  }
+  return z;
+}
+
+// ---- Rechts neben dem Kamin (viewBox VW x 760, Boden unten) ----
+function rechtsDeko(art, VW, VH) {
+  const cx = VW / 2, maxW = cx - 4;
+  let e = "", eimer = ["", "", ""];
+  if (art === "tanne") return tanneZeichnen(VW, VH, cx);
+  const topf = (w, h, farbe) => `<path d="M${F(cx - w * 0.5)},${F(VH - h)} L${F(cx - w * 0.4)},${F(VH)} H${F(cx + w * 0.4)} L${F(cx + w * 0.5)},${F(VH - h)} Z" fill="${farbe}"/><rect x="${F(cx - w * 0.54)}" y="${F(VH - h - 14)}" width="${F(w * 1.08)}" height="16" rx="3" fill="${farbe}"/><rect x="${F(cx - w * 0.54)}" y="${F(VH - h - 14)}" width="${F(w * 1.08)}" height="16" rx="3" fill="#000" opacity=".12"/><path d="M${F(cx - w * 0.5)},${F(VH - h)} L${F(cx - w * 0.4)},${F(VH)} H${F(cx - w * 0.2)} L${F(cx - w * 0.26)},${F(VH - h)} Z" fill="#000" opacity=".15"/>`;
+  if (art === "pflanze") {
+    // grosse Zimmerpflanze (Monstera) im Terrakottatopf
+    const blaetter = [];
+    for (let i = 0; i < 17; i++) {
+      const a = -Math.PI / 2 + (i / 16 - 0.5) * 2.4 + (zz() - 0.5) * 0.2, l = 200 + zz() * 230;
+      const ex = cx + Math.cos(a) * Math.min(l * 0.8, maxW * 0.85) * (0.55 + zz() * 0.5), ey = VH - 200 + Math.sin(a) * l * 0.95;
+      blaetter.push({ ex, ey, s: 0.8 + zz() * 0.6, r: a * 57.3 + 90 + (zz() - 0.5) * 40, c: ["#1f6a3a", "#2a7a44", "#185a30", "#2f844a"][i % 4] });
+    }
+    blaetter.sort((a, b) => a.s - b.s).forEach(b => {
+      e += stiel(cx + (zz() - 0.5) * 30, VH - 200, b.ex, b.ey, "#3f6a2a", 4);
+      const s = b.s * maxW / 230;
+      e += `<g transform="translate(${F(b.ex)},${F(b.ey)}) rotate(${F(b.r)}) scale(${F(s)})"><path d="M0,0 C-70,-10 -80,-90 0,-120 C80,-90 70,-10 0,0 Z" fill="${b.c}"/>` +
+        `<path d="M0,0 C-70,-10 -80,-90 0,-120 L0,0 Z" fill="#000" opacity=".12"/>` +
+        [-90, -60, -30].map(y => `<path d="M${F(-70 + Math.abs(y + 60) * 0.3)},${y + 10} L-14,${y} M${F(70 - Math.abs(y + 60) * 0.3)},${y + 10} L14,${y}" stroke="#2a1a12" stroke-width="5" stroke-linecap="round" opacity=".55"/>`).join("") +
+        `<path d="M0,-4 V-116" stroke="#9ac27a" stroke-width="2" opacity=".6"/></g>`;
+    });
+    e += topf(maxW * 0.95, 190, "#b8643a");
+    // warme Lichterkette im Blattwerk
+    for (let i = 0; i < 36; i++) { const x = cx + (zz() - 0.5) * maxW * 1.5, y = 120 + zz() * 420; eimer[i % 3] += `<circle cx="${F(x)}" cy="${F(y)}" r="7" fill="#ffd890" opacity=".3"/><circle cx="${F(x)}" cy="${F(y)}" r="2.6" fill="#fff1c8"/>`; }
+  }
+  if (["zweige", "osterstrauch", "herbststrauss", "maizweige", "birkenzweige"].includes(art)) {
+    const blaetterArt = art === "herbststrauss" || art === "birkenzweige";
+    const blueten = art === "herbststrauss" ? ["#c9622a", "#d4a017", "#a8262f", "#e08a2a"] : art === "birkenzweige" ? ["#7fb84a", "#6aa83a", "#94c860", "#5a9a34"] : ["#f8d6e0", "#f4b6c8", "#fbeef2", "#eea2b8"];
+    const vh = 220, vw = maxW * 0.6;
+    // Aeste rekursiv
+    const aeste = [];
+    const ast = (x, y, l, w, a, tiefe) => {
+      const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
+      aeste.push([x, y, x2, y2, w]);
+      if (tiefe > 0) { ast(x2, y2, l * 0.72, w * 0.65, a - 0.35 - zz() * 0.3, tiefe - 1); ast(x2, y2, l * 0.72, w * 0.65, a + 0.3 + zz() * 0.3, tiefe - 1); if (zz() < 0.4) ast(x2, y2, l * 0.6, w * 0.5, a, tiefe - 2); }
+    };
+    for (let i = 0; i < 7; i++) ast(cx + (i - 3) * 6, VH - vh + 10, 150 + zz() * 60, 7, -Math.PI / 2 + (i - 3) * 0.2, 4);
+    // Skalierung auf die Breite
+    let minX = 1e9, maxX = -1e9; aeste.forEach(a => { minX = Math.min(minX, a[0], a[2]); maxX = Math.max(maxX, a[0], a[2]); });
+    const sk = Math.min(1.4, (VW - 20) / (maxX - minX));
+    const tx = x => cx + (x - cx) * sk;
+    aeste.forEach(([x1, y1, x2, y2, w]) => { e += `<path d="M${F(tx(x1))},${F(y1)} L${F(tx(x2))},${F(y2)}" stroke="${art === "birkenzweige" ? "#ddd6c8" : "#4a3220"}" stroke-width="${F(w)}" stroke-linecap="round"/>`; if (art === "birkenzweige" && w > 2) e += `<path d="M${F(tx(x1 + (x2 - x1) * 0.3))},${F(y1 + (y2 - y1) * 0.3)} L${F(tx(x1 + (x2 - x1) * 0.36))},${F(y1 + (y2 - y1) * 0.36)}" stroke="#2a2420" stroke-width="${F(w)}"/>`; });
+    aeste.forEach(([x1, y1, x2, y2, w], i) => {
+      if (w > 4) return;
+      for (let k = 0; k < (blaetterArt ? 3 : 4); k++) {
+        const t = zz(), x = tx(x1 + (x2 - x1) * t), y = y1 + (y2 - y1) * t, c = blueten[(i + k) % blueten.length];
+        e += blaetterArt ? blatt(x, y, art === "birkenzweige" ? 12 : 16, art === "birkenzweige" ? 6 : 7, zz() * 360, c) : blume(x + (zz() - 0.5) * 6, y + (zz() - 0.5) * 6, 6, c, "#e6b04a", 5);
+      }
+    });
+    if (art === "osterstrauch") {
+      const farben = ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a", "#c4407a", "#f07a2a"];
+      aeste.filter(a => a[4] < 3 && a[4] > 1.5).forEach(([x1, y1, x2, y2], i) => { if (i % 2) return; const x = tx(x2), y = y2; e += `<path d="M${F(x)},${F(y)} v12" stroke="#e8d8b0" stroke-width="1"/>` + ei(x, y + 24, 9, farben[i % 6], 1 + (i % 3)); });
+    }
+    if (art === "maizweige") aeste.filter(a => a[4] < 2.6 && a[4] > 1.6).forEach(([x1, y1, x2, y2], i) => { if (i % 3) return; const x = tx(x2), c = ["#e5384a", "#3a7bd5", "#f2c230", "#5aa84a", "#c4407a"][i % 5]; let d = `M${F(x)},${F(y2)}`; for (let k = 0; k < 6; k++) d += ` q${k % 2 ? 6 : -6},12 0,24`; e += `<path d="${d}" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`; });
+    const vFarbe = { herbststrauss: "#7a4a2a", birkenzweige: "#5a7a8a", maizweige: "#3a6a9a", osterstrauch: "#e8e2d4" }[art] || "#c9b8a0";
+    e += vase(cx, VH, vw, vh, vFarbe) + `<rect x="${F(cx - vw * 0.5)}" y="${F(VH - vh * 0.5)}" width="${F(vw)}" height="${F(vh * 0.06)}" fill="#fff" opacity=".22"/>`;
+    if (art === "herbststrauss") e += kuerbis(cx - vw * 0.75, VH, 40, "#e07a1f") + kuerbis(cx + vw * 0.7, VH, 30, "#f0e8d8") + kuerbis(cx + vw * 0.35, VH, 22, "#c9622a");
+    if (art === "osterstrauch") e += `<path d="M${F(cx - vw * 1.05)},${VH} q${F(vw * 0.3)},-60 ${F(vw * 0.6)},0 Z" fill="#a8833a"/>` + ei(cx - vw * 0.85, VH - 20, 12, "#f2c230", 2) + ei(cx - vw * 0.65, VH - 18, 12, "#3a7bd5", 1, 10);
+  }
+  if (art === "pfingstrosen") {
+    const vh = 220, vw = maxW * 0.62;
+    for (let i = 0; i < 14; i++) {
+      const a = -Math.PI / 2 + (i / 13 - 0.5) * 2.2, l = 250 + zz() * 220;
+      const x = cx + Math.cos(a) * Math.min(l, maxW * 0.95) * 0.85, y = VH - vh - 20 + Math.sin(a) * l;
+      e += stiel(cx + (zz() - 0.5) * vw * 0.4, VH - vh + 10, x, y, "#3f6a2a", 3);
+      for (let b = 0; b < 3; b++) e += blatt(cx + (x - cx) * (0.3 + b * 0.2), VH - vh + (y - VH + vh) * (0.3 + b * 0.2), 34, 12, (x < cx ? 200 : -20) + (zz() - 0.5) * 60, ["#2f6a2a", "#3f7a34", "#24582a"][b]);
+      const r0 = Math.min(maxW * 0.16, 34 + zz() * 10), farben = [["#f2a6c0", "#e47aa0", "#fbd6e2"], ["#f6c8d6", "#eaa0b8", "#fff0f4"], ["#d9628c", "#b84070", "#f2a0c0"]][i % 3];
+      for (let k = 0; k < 3; k++) { const rr = r0 * (1 - k * 0.28); for (let m = 0; m < 9; m++) { const w = m / 9 * Math.PI * 2 + k; e += `<ellipse cx="${F(x + Math.cos(w) * rr * 0.45)}" cy="${F(y + Math.sin(w) * rr * 0.4)}" rx="${F(rr * 0.5)}" ry="${F(rr * 0.4)}" fill="${farben[k]}" stroke="#000" stroke-opacity=".08"/>`; } }
+      e += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(r0 * 0.18)}" fill="#f6d27a"/>`;
+    }
+    e += vase(cx, VH, vw, vh, "#e8eef2") + `<rect x="${F(cx - vw * 0.5)}" y="${F(VH - vh * 0.5)}" width="${F(vw)}" height="${F(vh * 0.06)}" fill="#9ab8d0" opacity=".5"/>`;
+  }
+  if (art === "sonnenblumen") {
+    e += topf(maxW * 0.8, 200, "#3a6a8a");
+    for (let i = 0; i < 7; i++) {
+      const x = cx + (i - 3) * maxW * 0.2 + (zz() - 0.5) * 16, y = 120 + ((i * 2) % 3) * 105 + zz() * 50, r = Math.min(maxW * 0.2, 46 + zz() * 18);
+      e += stiel(cx + (i - 3) * 10, VH - 210, x, y + r * 0.5, "#4a7a2e", 6);
+      for (let b = 0; b < 2; b++) e += blatt(cx + (i - 3) * 12, VH - 260 - zz() * 220, 60 + zz() * 20, 22, (i < 3 ? 200 : -20) + (zz() - 0.5) * 40, ["#4f8a3c", "#3f7a30"][b]);
+      for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2; e += `<ellipse cx="${F(x + Math.cos(a) * r * 0.72)}" cy="${F(y + Math.sin(a) * r * 0.72)}" rx="${F(r * 0.36)}" ry="${F(r * 0.12)}" transform="rotate(${F(a * 57.3)} ${F(x + Math.cos(a) * r * 0.72)} ${F(y + Math.sin(a) * r * 0.72)})" fill="${k % 2 ? "#f2c230" : "#e8a818"}"/>`; }
+      e += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(r * 0.42)}" fill="#5a3416"/><circle cx="${F(x)}" cy="${F(y)}" r="${F(r * 0.42)}" fill="url(#kugelGlanz)" opacity=".4"/>`;
+    }
+  }
+  if (art === "kuerbisturm") {
+    const r1 = Math.min(maxW * 0.62, 150), r2 = r1 * 0.75, r3 = r2 * 0.75;
+    const y1 = VH, y2 = VH - r1 * 1.45, y3 = y2 - r2 * 1.45;
+    e += kuerbis(cx, y1, r1, "#d9661a", true) + kuerbis(cx + 8, y2, r2, "#e8701a", true) + kuerbis(cx - 6, y3, r3, "#e8701a", true, true);
+    [[cx, y1 - r1 * 0.8, r1], [cx + 8, y2 - r2 * 0.8, r2], [cx - 6, y3 - r3 * 0.8, r3]].forEach(([x, y, r], i) => { eimer[i] += `<ellipse cx="${F(x)}" cy="${F(y)}" rx="${F(r * 0.75)}" ry="${F(r * 0.55)}" fill="#ffb030" opacity=".22"/>`; });
+    // Besen
+    e += `<path d="M${F(cx + maxW * 0.75)},${F(VH - 520)} L${F(cx + maxW * 0.95)},${F(VH - 90)}" stroke="#6a4a2a" stroke-width="7" stroke-linecap="round"/>`;
+    for (let k = 0; k < 18; k++) e += `<path d="M${F(cx + maxW * 0.93)},${F(VH - 100)} l${F(-14 + k * 1.8)},${F(90 + zz() * 10)}" stroke="#b8923a" stroke-width="3"/>`;
+    e += `<rect x="${F(cx + maxW * 0.86)}" y="${F(VH - 108)}" width="26" height="10" fill="#7a3fa0" transform="rotate(-25 ${F(cx + maxW * 0.9)} ${F(VH - 103)})"/>`;
+    e += kuerbis(cx - maxW * 0.8, VH, 30, "#f0e8d8") + kuerbis(cx + maxW * 0.55, VH, 24, "#7a8a3a");
+  }
+  return { e, eimer };
+}
+
+function tanneZeichnen(VW, VH, cx) {
+  const maxW = cx - 4;
+  const ebenen = [];
+  for (let i = 0; i < 6; i++) ebenen.push({ yt: 50 + i * 96, yb: 160 + i * 108, w: maxW * (0.34 + 0.66 * i / 5) });
+  let e = "";
+  // Stamm
+  e += `<rect x="${cx - 16}" y="660" width="32" height="70" fill="#4a2c18"/><rect x="${cx - 16}" y="660" width="11" height="70" fill="#2e1a0e"/>`;
+  // dunkler Kern, damit zwischen den Ebenen nichts durchscheint
+  e += `<path d="M${cx},60 L${cx + maxW * 0.8},${ebenen[5].yb - 20} L${cx - maxW * 0.8},${ebenen[5].yb - 20} Z" fill="#0b2a16"/>`;
+  ebenen.slice().reverse().forEach(({ yt, yb, w }) => {
+    let d = `M${cx},${yt} Q${cx - w * 0.35},${yt + (yb - yt) * 0.5} ${cx - w},${yb}`;
+    const n = Math.max(6, Math.round(w / 22));
+    for (let k = 0; k < n; k++) {
+      const x1 = cx - w + (2 * w) * (k + 1) / n, xm = cx - w + (2 * w) * (k + 0.5) / n;
+      d += ` Q${xm.toFixed(1)},${(yb - 14 - zz() * 6).toFixed(1)} ${x1.toFixed(1)},${(yb + (k % 2 ? 3 : -1)).toFixed(1)}`;
+    }
+    d += ` Q${cx + w * 0.35},${yt + (yb - yt) * 0.5} ${cx},${yt} Z`;
+    e += `<path d="${d}" fill="url(#tanne)"/><path d="${d}" fill="none" stroke="#0a2814" stroke-width="1.5" opacity=".6"/>`;
+    const nn = Math.round(w * 0.9);
+    for (let k = 0; k < nn; k++) {
+      const u = 0.12 + zz() * 0.88, y = yt + (yb - yt) * u, hw = w * u * 0.95, x = cx + (zz() * 2 - 1) * hw;
+      const wnk = (x < cx ? 125 : 55) + (zz() - 0.5) * 50, l = 8 + zz() * 6;
+      e += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + Math.cos(wnk * Math.PI / 180) * l).toFixed(1)}" y2="${(y + Math.sin(wnk * Math.PI / 180) * l).toFixed(1)}" stroke="${["#2c7044","#0f3320","#3a8050","#1a5130"][(zz() * 4) | 0]}" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>`;
+    }
+  });
+  // Lichterketten
+  const farben = ["#ffd9a0","#ffd34d","#ff6a5a","#7db8ff","#ffe8c0"];
+  let i = 0; const eimer = ["", "", ""];
+  ebenen.forEach(({ yt, yb, w }, ei) => {
+    [0.5, 0.86].forEach((u, z) => {
+      if (ei === 0 && z === 0) return;
+      const y0 = yt + (yb - yt) * u, hw = w * u * 0.88, n = Math.max(4, Math.round(hw / 12));
+      for (let k = 0; k <= n; k++) {
+        const f = k / n * 2 - 1, x = cx + f * hw, y = y0 + 12 * (1 - f * f) - (z ? 0 : 4) * f, c = farben[i % farben.length];
+        eimer[i % 3] += `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${c}" opacity=".28"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${c}"/></g>`;
+        i++;
+      }
+    });
+  });
+  // Kugeln
+  const kugelFarben = ["#c0272d","#d9b45a","#b8c4d0","#2f5f9e","#c0272d","#d9b45a"];
+  let j = 0;
+  ebenen.forEach(({ yt, yb, w }) => {
+    const n = Math.max(1, Math.round(w / 34));
+    for (let k = 0; k < n; k++) {
+      const u = 0.6 + zz() * 0.32, y = yt + (yb - yt) * u, hw = w * u * 0.82;
+      const x = cx + ((k + 0.5) / n * 2 - 1) * hw + (zz() - 0.5) * 10, rr = 7.5 + zz() * 4.5, c = kugelFarben[j++ % kugelFarben.length];
+      e += `<line x1="${x.toFixed(1)}" y1="${(y - rr - 5).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - rr).toFixed(1)}" stroke="#d9b45a" stroke-width="1"/>`;
+      e += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="url(#kugelGlanz)"/>`;
+    }
+  });
+  // Geschenke + Stern (um die Mitte gelegt)
+  e += `<g transform="translate(${cx - 150},0)">` +
+    `<rect x="28" y="696" width="86" height="62" rx="3" fill="#b8282d"/><rect x="66" y="696" width="10" height="62" fill="#f0c94a"/><rect x="28" y="720" width="86" height="9" fill="#f0c94a"/>` +
+    `<rect x="182" y="710" width="96" height="48" rx="3" fill="#2f6fb0"/><rect x="224" y="710" width="10" height="48" fill="#e8e8e8"/>` +
+    `<rect x="108" y="722" width="66" height="36" rx="3" fill="#2f8a4f"/><rect x="136" y="722" width="9" height="36" fill="#c0272d"/>` +
+    `<polygon points="150,8 161,36 191,37 167,55 176,84 150,67 124,84 133,55 109,37 139,36" fill="#f2c94c"/>` +
+    `<polygon points="150,8 161,36 191,37 167,55 150,46" fill="#fff3b0" opacity=".45"/></g>`;
+  return { e, eimer };
+}
+
+// ---- Holzscheite (vorne) ----
+function scheiteBauen(gluehend) {
+  function scheit(cx, cy, len, th, rot, stirnRechts) {
+    let z = `<g transform="translate(${cx},${cy}) rotate(${rot})">`;
+    z += `<rect x="${-len / 2}" y="${-th / 2}" width="${len}" height="${th}" rx="${th * 0.35}" fill="url(#rinde)"/>`;
+    for (let i = 0; i < 7; i++) {
+      const y = -th / 2 + 4 + zz() * (th - 8), x = -len / 2 + zz() * len * 0.5, l = 30 + zz() * len * 0.4;
+      z += `<path d="M${x.toFixed(1)},${y.toFixed(1)} q${(l / 2).toFixed(1)},${(zz() * 3 - 1.5).toFixed(1)} ${l.toFixed(1)},0" fill="none" stroke="#0c0806" stroke-width="${(1 + zz() * 1.5).toFixed(1)}" opacity=".7"/>`;
+    }
+    // gluehende Risse auf der Oberseite
+    for (let i = 0; i < 6; i++) {
+      const x = -len / 2 + 15 + zz() * (len - 30), y = -th / 2 + 2 + zz() * th * 0.35, l = 8 + zz() * 22;
+      if (gluehend) z += `<path opacity=".6" d="M${x.toFixed(1)},${y.toFixed(1)} l${(l * 0.4).toFixed(1)},${(zz() * 3 - 1).toFixed(1)} l${(l * 0.6).toFixed(1)},${(zz() * 3 - 1.5).toFixed(1)}" fill="none" stroke="#ff8a2a" stroke-width="${(1.4 + zz() * 1.4).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    if (gluehend) z += `<rect x="${-len / 2 + 4}" y="${-th / 2}" width="${len - 8}" height="3" rx="1.5" fill="#ff7a20" opacity=".55"/>`;
+    const ex = stirnRechts ? len / 2 - th * 0.12 : -len / 2 + th * 0.12;
+    z += `<ellipse cx="${ex}" cy="0" rx="${th * 0.2}" ry="${th / 2 - 1}" fill="url(#stirn)"/>`;
+    z += `<ellipse cx="${ex}" cy="0" rx="${th * 0.2}" ry="${th / 2 - 1}" fill="none" stroke="#120a06" stroke-width="2"/>`;
+    return z + `</g>`;
+  }
+  let s = "";
+  s += scheit(445, 636, 190, 22, -16, false);
+  s += scheit(530, 642, 300, 30, 8, true);
+  s += scheit(500, 660, 340, 34, -4, false);
+  for (let i = 0; i < (gluehend ? 40 : 0); i++) {
+    const x = 320 + zz() * 360, y = 668 + zz() * 14;
+    s += `<circle opacity=".6" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1 + zz() * 2.4).toFixed(1)}" fill="${zz() < 0.5 ? "#ffb050" : "#ff6a10"}"/>`;
+  }
+  document.getElementById("scheite").innerHTML = s;
+}
+
+
+// ---- Feuer: klassischer Feuer-Algorithmus wie in 1.0, feiner aufgeloest + Glutnester ----
+const fc = document.getElementById("feuer"), fx = fc.getContext("2d");
+const W = 150, H = 120; fc.width = W; fc.height = H;
+const pal = [];
+const stops = [[0,0,0,0],[0.10,60,8,0],[0.25,140,25,0],[0.45,220,70,5],[0.65,255,140,20],[0.85,255,205,80],[1,255,245,190]];
+for (let i = 0; i < 64; i++) {
+  const t = i / 63; let a = stops[0], b = stops[stops.length-1];
+  for (let j = 0; j < stops.length - 1; j++) if (t >= stops[j][0] && t <= stops[j+1][0]) { a = stops[j]; b = stops[j+1]; break; }
+  const u = (t - a[0]) / ((b[0] - a[0]) || 1);
+  pal.push([a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u, a[3]+(b[3]-a[3])*u, t < 0.08 ? t/0.08*255 : 255]);
+}
+const px = new Uint8Array(W * H);
+const img = fx.createImageData(W, H);
+// Glutnester: langsam wandernde heisse Stellen, damit einzelne Flammenzungen entstehen
+const nester = Array.from({ length: 5 }, (_, i) => ({ x: W * (0.22 + i * 0.14), h: 0.8, v: 0 }));
+function quelle() {
+  for (const n of nester) {
+    n.v += (Math.random() - 0.5) * 0.06; n.v *= 0.9; n.x += n.v;
+    n.x = Math.max(W * 0.15, Math.min(W * 0.85, n.x));
+    n.h += (Math.random() - 0.5) * 0.08; n.h = Math.max(0.55, Math.min(1, n.h));
+  }
+  for (let x = 0; x < W; x++) {
+    const rand = Math.min(x, W - 1 - x) / (W * 0.2);
+    let nest = 0;
+    for (const n of nester) { const d = (x - n.x) / (W * 0.07); nest = Math.max(nest, n.h * Math.exp(-d * d)); }
+    const v = Math.min(63, Math.floor(63 * Math.min(1, rand) * (0.7 + 0.3 * nest)));
+    px[(H - 1) * W + x] = Math.random() < 0.82 ? v : v * 0.55;
+    px[(H - 2) * W + x] = Math.max(px[(H - 2) * W + x], Math.random() < 0.6 ? v * nest : 0);
+  }
+}
+let wind = 0;
+function schritt() {
+  wind += (Math.random() - 0.5) * 0.25; wind *= 0.97; wind = Math.max(-1, Math.min(1, wind));
+  for (let y = 1; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const src = y * W + x; const v = px[src];
+      if (v === 0) { px[src - W] = 0; continue; }
+      const r = Math.random();
+      const decay = r * 2.25 | 0;
+      let dx = x - (r * 3 | 0) + 1 + (Math.random() < Math.abs(wind) * 0.3 ? Math.sign(wind) : 0);
+      if (dx < 0) dx = 0; if (dx >= W) dx = W - 1;
+      px[(y - 1) * W + dx] = Math.max(0, v - decay);
+    }
+  }
+}
+let summe = 0, glow = 0.6, glowAlt = "";
+const licht = document.getElementById("licht"), boden = document.querySelector(".boden-glanz"), glutEl = document.getElementById("glut");
+function malen() {
+  const d = img.data; let s = 0;
+  // leichtes Weichzeichnen im Puffer (billiger als ein CSS-Filter auf der Grafikkarte)
+  for (let i = 0; i < px.length; i++) {
+    const v = (px[i] * 4 + px[i - 1 < 0 ? i : i - 1] + px[i + 1 < px.length ? i + 1 : i] + px[i - W < 0 ? i : i - W] + px[i + W < px.length ? i + W : i]) >> 3;
+    const c = pal[v]; const o = i * 4;
+    d[o] = c[0]; d[o+1] = c[1]; d[o+2] = c[2]; d[o+3] = c[3]; s += px[i];
+  }
+  fx.putImageData(img, 0, 0);
+  summe = s / px.length;
+}
+function feuerSchritt() {
+  if (!feuerAn || (document.hidden && !HINTERGRUND)) return;
+  quelle(); schritt(); malen();
+  const g = Math.min(1, 0.45 + summe / 40 + (Math.random() - 0.5) * 0.12);
+  glow = glow * 0.7 + g * 0.3;
+  const o = glow.toFixed(2);
+  if (o !== glowAlt) { glowAlt = o; licht.style.opacity = o; boden.style.opacity = o; glutEl.style.opacity = o; }
+}
+
+// Feuer beim Start schon brennen lassen, nicht erst aufbauen
+for (let i = 0; i < 150; i++) { quelle(); schritt(); }
+setInterval(feuerSchritt, TAKT);
+
+
+function rentier(c, x, y, ph, nase) {
+  const bein = Math.sin(ph) * 4;
+  c.strokeStyle = "#5a3a20"; c.lineWidth = 1.6; c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(x - 6, y + 2); c.lineTo(x - 9 - bein, y + 9);
+  c.moveTo(x - 4, y + 2); c.lineTo(x - 2 + bein, y + 9);
+  c.moveTo(x + 5, y + 2); c.lineTo(x + 9 + bein, y + 8);
+  c.moveTo(x + 7, y + 2); c.lineTo(x + 4 - bein, y + 9);
+  c.stroke();
+  c.fillStyle = "#8a5a32";
+  c.beginPath(); c.ellipse(x, y, 9, 4.2, -0.08, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(x + 6, y - 2); c.lineTo(x + 11, y - 8); c.lineTo(x + 13, y - 6); c.lineTo(x + 9, y + 1); c.fill();
+  c.beginPath(); c.ellipse(x + 13, y - 8.5, 3.6, 2.2, 0.3, 0, 7); c.fill();
+  c.fillStyle = "#f0e6d6"; c.beginPath(); c.ellipse(x - 8.5, y - 1.5, 1.6, 1.2, 0, 0, 7); c.fill();
+  c.strokeStyle = "#d8c3a0"; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(x + 12, y - 10); c.lineTo(x + 9, y - 16); c.lineTo(x + 6, y - 17); c.moveTo(x + 9.8, y - 14); c.lineTo(x + 12, y - 17);
+  c.moveTo(x + 13.5, y - 10); c.lineTo(x + 13, y - 15.5); c.stroke();
+  if (nase) {
+    const g = c.createRadialGradient(x + 16.5, y - 8, 0, x + 16.5, y - 8, 6);
+    g.addColorStop(0, "rgba(255,60,50,0.9)"); g.addColorStop(1, "rgba(255,40,30,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(x + 16.5, y - 8, 6, 0, 7); c.fill();
+    c.fillStyle = "#ff3a30"; c.beginPath(); c.arc(x + 16.5, y - 8, 1.6, 0, 7); c.fill();
+  }
+}
+function schlitten(c, x, y, ph) {
+  // Zuegel
+  c.strokeStyle = "rgba(230,200,120,0.75)"; c.lineWidth = 0.7;
+  c.beginPath();
+  for (let i = 0; i < 4; i++) { const rx = x + 34 + i * 22, ry = y - 6 + Math.sin(ph + i) * 1.5; c.moveTo(x + 10, y - 8); c.lineTo(rx + 8, ry - 3); }
+  c.stroke();
+  for (let i = 0; i < 4; i++) rentier(c, x + 34 + i * 22, y - 6 + Math.sin(ph + i) * 1.5, ph + i * 1.3, i === 3);
+  // Sack + Weihnachtsmann
+  c.fillStyle = "#7a5530"; c.beginPath(); c.arc(x - 13, y - 13, 6.5, 0, 7); c.fill();
+  c.fillStyle = "#c62a2f"; c.beginPath(); c.arc(x - 3, y - 11, 6, 0, 7); c.fill();
+  c.fillStyle = "#f2c9a0"; c.beginPath(); c.arc(x - 1, y - 19.5, 3.4, 0, 7); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x, y - 16, 3.6, 3.2, 0, 0, 7); c.fill();
+  c.fillStyle = "#c62a2f"; c.beginPath(); c.moveTo(x - 4.4, y - 21); c.lineTo(x + 2.6, y - 21.5); c.lineTo(x - 7, y - 28); c.fill();
+  c.fillStyle = "#fff"; c.fillRect(x - 4.8, y - 22.4, 7.8, 1.8); c.beginPath(); c.arc(x - 7.2, y - 28, 1.6, 0, 7); c.fill();
+  c.strokeStyle = "#c62a2f"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x + 1, y - 11); c.lineTo(x + 8, y - 9); c.stroke();
+  // Schlitten
+  c.fillStyle = "#b5202a";
+  c.beginPath(); c.moveTo(x - 20, y - 3); c.quadraticCurveTo(x - 23, y - 15, x - 15, y - 15); c.lineTo(x - 11, y - 15);
+  c.lineTo(x - 9, y - 5); c.lineTo(x + 9, y - 5); c.quadraticCurveTo(x + 14, y - 5, x + 14, y + 1); c.lineTo(x + 12, y + 5); c.lineTo(x - 18, y + 5); c.closePath(); c.fill();
+  c.strokeStyle = "#e6c06a"; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(x - 19, y - 1); c.lineTo(x + 12, y - 1); c.stroke();
+  c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 22, y + 9); c.lineTo(x + 14, y + 9); c.quadraticCurveTo(x + 21, y + 9, x + 19, y + 3);
+  c.moveTo(x - 12, y + 5); c.lineTo(x - 12, y + 9); c.moveTo(x + 6, y + 5); c.lineTo(x + 6, y + 9); c.stroke();
+}
+
+
+// ================= Fenster: Landschaft, Himmel, Wetter, Vorbeiflieger =================
+const sc = document.getElementById("schnee"), sx = sc.getContext("2d");
+let FWB = 300, FHB = 300, fensterNeu = true, hell = 0, hgKey = "";
+const hg = document.createElement("canvas"), hgx = hg.getContext("2d");
+function groesse() {
+  const r = sc.parentElement.getBoundingClientRect();
+  // scharf: in Geraetepixeln zeichnen (max. 2-fach), Koordinaten bleiben CSS-Pixel
+  const k = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(r.width || 300), h = Math.round(r.height || 300);
+  if (w !== FWB || h !== FHB || sc.width !== Math.round(w * k)) {
+    FWB = w; FHB = h; sc.width = hg.width = Math.round(w * k); sc.height = hg.height = Math.round(h * k);
+    sx.setTransform(k, 0, 0, k, 0, 0); hgx.setTransform(k, 0, 0, k, 0, 0); fensterNeu = true;
+  }
+}
+const mix = (a, b, t) => "rgb(" + [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t)).join(",") + ")";
+const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16));
+const LAND = {
+  winter:    { huegel: ["#e9eff5", "#c7d3df"], wiese: "#f3f7fb", baum: "tanne" },
+  fruehling: { huegel: ["#8cc26a", "#6aa452"], wiese: "#7fb85e", baum: "bluete" },
+  maibaum:   { huegel: ["#8cc26a", "#6aa452"], wiese: "#7fb85e", baum: "bluete", maibaum: 1 },
+  sommer:    { huegel: ["#79b04e", "#5a9440"], wiese: "#6aa548", baum: "gruen" },
+  herbst:    { huegel: ["#b89a4a", "#9a7a3a"], wiese: "#a8893f", baum: "bunt" },
+  kahl:      { huegel: ["#8a8a6a", "#6e6a52"], wiese: "#7a7458", baum: "kahl" }
+};
+let wolken = [];
+function hintergrundMalen() {
+  const w = FWB, h = FHB, c = hgx, s = aktSzene, L = LAND[s.land] || LAND.winter;
+  const art = wetter ? wetter.art : "klar";
+  const trueb = { klar: 0, heiter: 0.15, wolkig: 0.35, bedeckt: 0.7, nebel: 0.6, niesel: 0.65, regen: 0.75, schnee: 0.6, gewitter: 0.85 }[art] || 0;
+  // Himmel
+  const tagO = mix(hex("#4f93d6"), hex("#8f9aa6"), trueb), tagU = mix(hex("#bfe0f5"), hex("#c9cfd5"), trueb);
+  const nachtO = [7, 18, 32], nachtU = [36, 56, 79];
+  const o = mix(nachtO, tagO.match(/\d+/g).map(Number), hell), u = mix(nachtU, tagU.match(/\d+/g).map(Number), hell);
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, o); g.addColorStop(0.75, u);
+  if (hell > 0.05 && hell < 0.95) g.addColorStop(0.85, `rgba(255,170,110,${(0.6 * (1 - Math.abs(hell - 0.5) * 2)).toFixed(2)})`);
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  // Sonne / Mond
+  const halloween = s.id === "halloween";
+  if (hell > 0.3 && trueb < 0.7) {
+    const sx0 = w * 0.72, sy0 = h * (0.25 - 0.08 * hell), sr = Math.min(w, h) * 0.08;
+    const sg = c.createRadialGradient(sx0, sy0, sr * 0.3, sx0, sy0, sr * 5);
+    sg.addColorStop(0, `rgba(255,245,200,${(0.7 * (1 - trueb)).toFixed(2)})`); sg.addColorStop(1, "rgba(255,240,200,0)");
+    c.fillStyle = sg; c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(255,250,225,${(1 - trueb).toFixed(2)})`; c.beginPath(); c.arc(sx0, sy0, sr, 0, 7); c.fill();
+  } else if (hell < 0.4 && trueb < 0.75) {
+    const mx = w * 0.74, my = h * 0.2, mr = Math.min(w, h) * (halloween ? 0.15 : 0.09);
+    const mg = c.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4);
+    mg.addColorStop(0, halloween ? "rgba(255,190,90,0.35)" : "rgba(220,230,255,0.28)"); mg.addColorStop(1, "rgba(220,230,255,0)");
+    c.fillStyle = mg; c.fillRect(0, 0, w, h);
+    c.fillStyle = halloween ? "#ffcf7a" : "#f3f0dc"; c.beginPath(); c.arc(mx, my, mr, 0, 7); c.fill();
+    c.fillStyle = "rgba(160,140,110,0.3)"; c.beginPath(); c.arc(mx - mr * 0.3, my + mr * 0.2, mr * 0.22, 0, 7); c.arc(mx + mr * 0.35, my - mr * 0.3, mr * 0.14, 0, 7); c.fill();
+  }
+  const dunkel = 1 - hell * 0.85;
+  if (document.body.classList.contains("draussen")) {
+    // Hochformat: Landschaft im Querformat unten, darueber nur Himmel
+    const h2 = Math.min(h, w * 1.25); LDY = h - h2; LH = h2;
+    c.save(); c.translate(0, LDY); landschaftGross(c, w, h2, s, dunkel); c.restore();
+    if (LDY) { if (seeFlaeche) seeFlaeche.y += LDY; leuchtFeld.forEach(l => l.y += LDY); if (flagge) flagge.y += LDY; } wolken = Array.from({ length: (trueb < 0.1 ? 1 : 2) + Math.round(trueb * 8) }, () => ({ x: Math.random(), y: 0.04 + Math.random() * 0.2, s: 0.5 + Math.random() * 0.7 })); hgTrueb = trueb; return; }
+  // Huegel
+  const huegel = (y0, y1, y2, farbe) => {
+    c.fillStyle = farbe; c.beginPath(); c.moveTo(0, h * y0); c.quadraticCurveTo(w * 0.3, h * y1, w * 0.55, h * (y0 - 0.02)); c.quadraticCurveTo(w * 0.8, h * y2, w, h * (y1 + 0.03)); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  };
+  huegel(0.78, 0.72, 0.8, L.huegel[1]);
+  // Baeume
+  const baum = (X, Y, Hh, typ) => {
+    if (typ === "tanne") { c.fillStyle = "#1a3a2a"; c.beginPath(); c.moveTo(X, Y - Hh); c.lineTo(X + Hh * 0.32, Y); c.lineTo(X - Hh * 0.32, Y); c.fill(); if (s.land === "winter") { c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.moveTo(X, Y - Hh); c.lineTo(X + Hh * 0.12, Y - Hh * 0.6); c.lineTo(X - Hh * 0.12, Y - Hh * 0.6); c.fill(); } return; }
+    c.strokeStyle = "#4a3424"; c.lineWidth = Math.max(1.5, Hh * 0.07); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - Hh * 0.55); c.stroke();
+    if (typ === "kahl") { c.lineWidth = Math.max(1, Hh * 0.03); c.beginPath(); for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k - 2.5) * 0.35; c.moveTo(X, Y - Hh * 0.4); c.lineTo(X + Math.cos(a) * Hh * 0.5, Y - Hh * 0.4 + Math.sin(a) * Hh * 0.55); } c.stroke(); return; }
+    const farben = { bluete: ["#f6d2de", "#fbe8ee", "#eab4c6"], gruen: ["#3f8a3a", "#2f7a30", "#56a046"], bunt: ["#d9822a", "#c9542a", "#e8b030", "#a8362a"] }[typ];
+    for (let k = 0; k < 9; k++) { c.fillStyle = farben[k % farben.length]; c.beginPath(); c.arc(X + (Math.sin(k * 2.3) * Hh * 0.22), Y - Hh * 0.62 + Math.cos(k * 1.7) * Hh * 0.18, Hh * (0.17 + (k % 3) * 0.03), 0, 7); c.fill(); }
+  };
+  [[0.12, 0.79, 0.16], [0.22, 0.77, 0.2], [0.68, 0.8, 0.15], [0.86, 0.76, 0.22]].forEach(([tx, ty, th]) => baum(tx * w, ty * h, th * h, s.land === "winter" ? "tanne" : L.baum));
+  if (L.maibaum) {
+    const X = w * 0.5, Y = h * 0.84;
+    c.strokeStyle = "#f2efe6"; c.lineWidth = Math.max(2, w * 0.012); c.beginPath(); c.moveTo(X, Y); c.lineTo(X, h * 0.28); c.stroke();
+    c.fillStyle = "#5aa84a"; c.beginPath(); c.ellipse(X, h * 0.26, w * 0.04, h * 0.05, 0, 0, 7); c.fill();
+    c.strokeStyle = "#3a7a30"; c.lineWidth = Math.max(1.5, w * 0.008); c.beginPath(); c.ellipse(X, h * 0.38, w * 0.06, h * 0.012, 0, 0, 7); c.stroke();
+    ["#e5384a", "#3a7bd5", "#f2c230", "#5aa84a"].forEach((f, k) => { c.strokeStyle = f; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X + (k - 1.5) * w * 0.03, h * 0.385); c.quadraticCurveTo(X + (k - 1.5) * w * 0.05, h * 0.46, X + (k - 1.5) * w * 0.06, h * 0.52); c.stroke(); });
+  }
+  huegel(0.86, 0.82, 0.88, L.wiese);
+  if (s.land !== "winter" && s.land !== "kahl") for (let k = 0; k < 30; k++) { c.fillStyle = s.land === "herbst" ? ["#c9622a", "#d4a017"][k % 2] : ["#ffffff", "#f2c230", "#e86a8a", "#a07ad8"][k % 4]; c.fillRect((k * 37.3 % 1) * w + (k * 13) % w, h * (0.88 + (k % 5) * 0.022), 2, 2); }
+  // Nacht abdunkeln
+  if (dunkel > 0.15) { c.fillStyle = `rgba(4,10,28,${(dunkel * 0.62).toFixed(2)})`; c.fillRect(0, h * 0.45, w, h * 0.55); }
+  // Fensterbank
+  c.fillStyle = s.land === "winter" ? "#e8eff6" : "#d9d2c4";
+  c.beginPath(); c.moveTo(0, h * 0.95);
+  for (let x = 0; x <= w; x += w / 8) c.quadraticCurveTo(x + w / 16, h * (s.land === "winter" ? 0.92 + ((x * 7) % 3) * 0.01 : 0.95), x + w / 8, h * 0.95);
+  c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  wolken = Array.from({ length: 2 + Math.round(trueb * 6) }, (_, k) => ({ x: Math.random(), y: 0.08 + Math.random() * 0.3, s: 0.6 + Math.random() * 0.7 }));
+  hgTrueb = trueb;
+}
+let hgTrueb = 0;
+let leuchtFeld = [], flagge = null, seeFlaeche = null, schneeDecke = false, LDY = 0, LH = 0;
+function landschaftGross(c, w, h, s, dunkel) {
+  leuchtFeld = []; seeFlaeche = null;
+  const has = n => (s.extras || []).includes(n);
+  let sd = 31; const rz = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  const H0 = h * 0.6, land = s.land, wa = wetter ? wetter.art : null, wt = wetter ? wetter.temp : 10;
+  // echtes Wetter: Schnee faerbt Felder und Wiese weiss, auch ausserhalb des Winters
+  schneeDecke = land === "winter" || wa === "schnee" || (wt <= -2 && ["januar", "februar", "dezember"].includes(s.monat));
+  const farbLand = schneeDecke ? "winter" : land;
+  const felder = { fruehling: ["#e8d43a", "#7fb85e", "#a8cf6a", "#e8d43a"], maibaum: ["#e8d43a", "#7fb85e", "#e8d43a", "#9ccc6a"], sommer: ["#d9b44a", "#8ab84e", "#e2c25a", "#7aa848"],
+    herbst: ["#b89a4a", "#8a6a3a", "#c9a84a", "#7a8a3a"], vorfruehling: ["#7a8a4a", "#6a5a3a", "#8aa05a", "#5a4a32"], ernte: ["#e2c25a", "#c9a83a", "#d9b44a", "#b8963a"], kahl: ["#8a7a5a", "#6e6a52", "#8a8060", "#5a5a42"], winter: ["#eef3f8", "#dfe7ef", "#eef3f8", "#d5dee8"] }[farbLand] || ["#7fb85e"];
+  const krone = { fruehling: ["#f6d2de", "#fbe8ee", "#eab4c6", "#8cc26a"], maibaum: ["#7fb85e", "#94c860", "#6aa83a"], sommer: ["#3f8a3a", "#2f7a30", "#56a046"], herbst: ["#d9822a", "#c9542a", "#e8b030", "#a8362a"], ernte: ["#3f8a3a", "#2f7a30", "#56a046"] }[land] || ["#3f8a3a"];
+  // ferne Waldkante (Kiefern)
+  c.fillStyle = land === "herbst" ? "#3a4a2a" : "#2a4a32";
+  c.beginPath(); c.moveTo(0, H0);
+  for (let x = 0; x <= w; x += w / 90) c.lineTo(x, H0 - h * (0.015 + rz() * 0.03));
+  c.lineTo(w, H0 + 2); c.lineTo(0, H0 + 2); c.fill();
+  // Felder mit Fluchtpunkt
+  const vx = w * 0.45, unten = h * 0.8;
+  c.fillStyle = felder[1]; c.fillRect(0, H0, w, h - H0);
+  const xs = [-0.6, -0.05, 0.35, 0.8, 1.6];
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = felder[i % felder.length];
+    c.beginPath(); c.moveTo(vx + (xs[i] * w - vx) * 0.12, H0); c.lineTo(vx + (xs[i + 1] * w - vx) * 0.12, H0); c.lineTo(xs[i + 1] * w, unten); c.lineTo(xs[i] * w, unten); c.fill();
+    c.strokeStyle = "rgba(0,0,0,0.06)"; c.lineWidth = 1;
+    for (let k = 1; k < 9; k++) { const t = k / 9; c.beginPath(); c.moveTo(vx + (xs[i] * w + (xs[i + 1] - xs[i]) * w * t - vx) * 0.12, H0); c.lineTo(xs[i] * w + (xs[i + 1] - xs[i]) * w * t, unten); c.stroke(); }
+  }
+  if (has("dorf")) {
+    for (let k = 0; k < 9; k++) {
+      const x = w * (0.47 + k * 0.025) + (rz() - 0.5) * 6, hw = w * 0.012, hh = h * (0.018 + rz() * 0.012);
+      c.fillStyle = "#5a4a40"; c.fillRect(x - hw, H0 - hh, hw * 2, hh);
+      c.fillStyle = "#f3f7fb"; c.beginPath(); c.moveTo(x - hw * 1.2, H0 - hh); c.lineTo(x, H0 - hh - hw); c.lineTo(x + hw * 1.2, H0 - hh); c.fill();
+      leuchtFeld.push({ x: x - hw * 0.4, y: H0 - hh * 0.6, r: hw * 0.35, fenster: 1 });
+    }
+    const kx = w * 0.52; c.fillStyle = "#5a4a40"; c.fillRect(kx - w * 0.006, H0 - h * 0.08, w * 0.012, h * 0.08); c.beginPath(); c.moveTo(kx - w * 0.008, H0 - h * 0.08); c.lineTo(kx, H0 - h * 0.12); c.lineTo(kx + w * 0.008, H0 - h * 0.08); c.fill();
+  }
+  if (has("regenbogen") && hell > 0.5 && (!wa || ["klar", "heiter", "wolkig"].includes(wa))) {
+    ["#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#5e35b1"].forEach((f, k) => { c.strokeStyle = f; c.globalAlpha = 0.28; c.lineWidth = h * 0.014; c.beginPath(); c.arc(w * 0.78, H0 + h * 0.05, h * (0.42 - k * 0.014), Math.PI, 2 * Math.PI); c.stroke(); });
+    c.globalAlpha = 1;
+  }
+  if (has("schneereste")) for (let k = 0; k < 18; k++) { c.fillStyle = "rgba(240,244,248,0.85)"; c.beginPath(); c.ellipse(rz() * w, H0 + rz() * (h * 0.2), w * (0.01 + rz() * 0.03), h * (0.004 + rz() * 0.008), 0, 0, 7); c.fill(); }
+  if (has("eissee") || has("badesee")) {
+    const sx0 = w * 0.2, sy0 = h * 0.7, rx = w * 0.16, ry = h * 0.05, eis = has("eissee");
+    const g = c.createLinearGradient(0, sy0 - ry, 0, sy0 + ry); g.addColorStop(0, eis ? "#cfe0ee" : "#5a9ad0"); g.addColorStop(1, eis ? "#eaf2f8" : "#2f6aa0");
+    c.fillStyle = g; c.beginPath(); c.ellipse(sx0, sy0, rx, ry, 0, 0, 7); c.fill();
+    c.strokeStyle = eis ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)"; c.lineWidth = 1.5;
+    for (let k = 0; k < 9; k++) { const yy = sy0 + (rz() - 0.5) * ry * 1.4, xx = sx0 + (rz() - 0.5) * rx * 1.2; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + w * (0.02 + rz() * 0.05), yy); c.stroke(); }
+    if (!eis) for (let k = 0; k < 30; k++) { const xx = sx0 + rx * (0.6 + rz() * 0.45) * (k % 2 ? 1 : -1), yy = sy0 + ry * (0.2 + rz() * 0.8); c.strokeStyle = "#4a6a2a"; c.lineWidth = 2; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + (rz() - 0.5) * 6, yy - h * (0.02 + rz() * 0.03)); c.stroke(); }
+    seeFlaeche = { x: sx0, y: sy0, rx, ry, eis };
+  }
+  // Baumgruppen
+  const baum = (X, Y, Hh) => {
+    if (land === "winter") {
+      for (let k = 0; k < 4; k++) { const t = k / 4, bw = Hh * (0.36 - t * 0.07), y0 = Y - Hh * (0.08 + t * 0.22);
+        c.fillStyle = "#1e3e2c"; c.beginPath(); c.moveTo(X, y0 - Hh * 0.32); c.lineTo(X + bw, y0); c.lineTo(X - bw, y0); c.fill();
+        c.fillStyle = "rgba(245,250,255,0.9)"; c.beginPath(); c.moveTo(X, y0 - Hh * 0.32); c.lineTo(X + bw * 0.55, y0 - Hh * 0.13); c.lineTo(X + bw * 0.15, y0 - Hh * 0.16); c.lineTo(X - bw * 0.2, y0 - Hh * 0.12); c.lineTo(X - bw * 0.55, y0 - Hh * 0.14); c.fill(); }
+      c.fillStyle = "rgba(60,80,110,0.15)"; c.beginPath(); c.ellipse(X + Hh * 0.1, Y, Hh * 0.35, Hh * 0.05, 0, 0, 7); c.fill(); return;
+    }
+    if (land === "kahl" || land === "vorfruehling") {
+      c.strokeStyle = "#3a2c22"; c.lineCap = "round";
+      const ast = (x, y, l, a, b, t) => { const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; c.lineWidth = b; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); if (t > 0) { ast(x2, y2, l * 0.7, a - 0.4 - rz() * 0.3, b * 0.6, t - 1); ast(x2, y2, l * 0.7, a + 0.35 + rz() * 0.3, b * 0.6, t - 1); } };
+      ast(X, Y, Hh * 0.35, -Math.PI / 2 + (rz() - 0.5) * 0.2, Hh * 0.05, 5);
+      if (land === "vorfruehling") for (let k = 0; k < 40; k++) { c.fillStyle = k % 3 ? "rgba(160,210,110,0.8)" : "rgba(250,250,240,0.8)"; c.beginPath(); c.arc(X + (rz() - 0.5) * Hh * 0.7, Y - Hh * (0.45 + rz() * 0.5), Hh * 0.012, 0, 7); c.fill(); }
+      return;
+    }
+    c.fillStyle = "#4a3424"; c.fillRect(X - Hh * 0.03, Y - Hh * 0.5, Hh * 0.06, Hh * 0.5);
+    for (let k = 0; k < 14; k++) { c.fillStyle = krone[k % krone.length]; c.beginPath(); c.arc(X + (rz() - 0.5) * Hh * 0.5, Y - Hh * (0.55 + rz() * 0.35), Hh * (0.12 + rz() * 0.08), 0, 7); c.fill(); }
+    c.fillStyle = "rgba(0,0,0,0.12)"; c.beginPath(); c.ellipse(X + Hh * 0.1, Y, Hh * 0.3, Hh * 0.05, 0, 0, 7); c.fill();
+  };
+  [[0.08, 0.66, 0.2], [0.16, 0.64, 0.14], [0.62, 0.63, 0.12], [0.7, 0.65, 0.17], [0.93, 0.68, 0.24]].forEach(([x, y, g]) => baum(x * w, y * h, g * h));
+  // Vordergrund-Wiese
+  const g = c.createLinearGradient(0, h * 0.78, 0, h);
+  const wiese = { vorfruehling: ["#7a9a4a", "#4a6a30"], herbst: ["#9a8a3a", "#6a6a2a"], kahl: ["#7a7458", "#5a5640"], winter: ["#f3f7fb", "#dfe7ef"] }[farbLand] || ["#6aa548", "#3f7a30"];
+  g.addColorStop(0, wiese[0]); g.addColorStop(1, wiese[1]);
+  c.fillStyle = g; c.beginPath(); c.moveTo(0, h * 0.8);
+  for (let x = 0; x <= w; x += w / 40) c.lineTo(x, h * (0.79 + rz() * 0.015));
+  c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  // Feldweg
+  c.fillStyle = farbLand === "winter" ? "#e4ebf2" : "#c9b48a";
+  c.beginPath(); c.moveTo(w * 0.42, H0 + 2); c.quadraticCurveTo(w * 0.36, h * 0.75, w * 0.18, h); c.lineTo(w * 0.42, h); c.quadraticCurveTo(w * 0.46, h * 0.75, w * 0.44, H0 + 2); c.fill();
+  // Blumen im Gras
+  if (farbLand !== "winter" && land !== "kahl") for (let k = 0; k < 160; k++) {
+    const x = rz() * w, y = h * (0.82 + rz() * 0.17); const wl = 0.317 - (y / h - 0.8) * 0.68, wr = 0.444 - (y / h - 0.8) * 0.12; if (x > w * (wl - 0.01) && x < w * (wr + 0.01)) continue;
+    c.fillStyle = land === "herbst" ? ["#c9622a", "#d4a017"][k % 2] : ["#ffffff", "#f2c230", "#e86a8a", "#a07ad8", "#ff5a4a"][k % 5];
+    c.beginPath(); c.arc(x, y, 1.2 + (y - h * 0.82) / h * 14, 0, 7); c.fill();
+  }
+  // Szenen-Besonderheiten im Vordergrund
+  if (has("mohn")) for (let k = 0; k < 70; k++) {
+    const x = w * (0.45 + rz() * 0.55), y = h * (0.82 + rz() * 0.17), rr = h * (0.006 + (y / h - 0.82) * 0.09), blau = k % 4 === 0;
+    c.strokeStyle = "#4f8a3c"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + rr * 3); c.lineTo(x, y); c.stroke();
+    c.fillStyle = blau ? "#4a7ae0" : "#e02a1a"; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
+    if (!blau) { c.fillStyle = "#1a1a1a"; c.beginPath(); c.arc(x, y, rr * 0.3, 0, 7); c.fill(); }
+  }
+  if (has("mohn")) for (let k = 0; k < 120; k++) { c.fillStyle = "rgba(224,42,26,0.8)"; c.fillRect(rz() * w, H0 + rz() * h * 0.18, 2, 2); }
+  if (has("flieder")) [[0.62, 0.86, 0.11], [0.8, 0.82, 0.13], [0.97, 0.88, 0.1]].forEach(([fx, fy, fr]) => {
+    const x = fx * w, y = fy * h, r = fr * h;
+    c.fillStyle = "#3f6a2a"; c.beginPath(); c.ellipse(x, y, r * 1.3, r * 0.9, 0, 0, 7); c.fill();
+    for (let k = 0; k < 9; k++) { const bx = x + (rz() - 0.5) * r * 2, by = y - r * 0.3 + (rz() - 0.5) * r; c.fillStyle = ["#a07ad8", "#c4a0e8", "#8a5ac0"][k % 3]; c.beginPath(); c.moveTo(bx, by - r * 0.4); c.quadraticCurveTo(bx + r * 0.2, by, bx, by + r * 0.15); c.quadraticCurveTo(bx - r * 0.2, by, bx, by - r * 0.4); c.fill(); }
+  });
+  if (has("schneegloeckchen")) for (let k = 0; k < 24; k++) {
+    const x = w * (0.5 + rz() * 0.48), y = h * (0.88 + rz() * 0.1), t = h * 0.06;
+    c.strokeStyle = "#4f8a3c"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x, y - t, x + t * 0.25, y - t * 0.9); c.stroke();
+    c.fillStyle = "#fbfdff"; c.beginPath(); c.ellipse(x + t * 0.27, y - t * 0.72, t * 0.12, t * 0.22, 0, 0, 7); c.fill();
+  }
+  if (has("krokusse")) for (let k = 0; k < 34; k++) {
+    const x = w * (0.45 + rz() * 0.55), y = h * (0.86 + rz() * 0.12), t = h * (0.02 + (y / h - 0.86) * 0.15);
+    c.strokeStyle = "#5a8a3c"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - t * 0.6); c.stroke();
+    c.fillStyle = ["#8a5ac0", "#f2f0ea", "#f2c230", "#a07ad8"][k % 4]; c.beginPath(); c.moveTo(x - t * 0.25, y - t * 0.6); c.quadraticCurveTo(x - t * 0.3, y - t * 1.2, x, y - t * 1.25); c.quadraticCurveTo(x + t * 0.3, y - t * 1.2, x + t * 0.25, y - t * 0.6); c.fill();
+  }
+  if (has("apfelbaum")) {
+    const X = w * 0.84, Y = h * 0.95, Hh = h * 0.55;
+    c.fillStyle = "#4a3424"; c.fillRect(X - Hh * 0.035, Y - Hh * 0.55, Hh * 0.07, Hh * 0.55);
+    for (let k = 0; k < 22; k++) { c.fillStyle = ["#3f8a3a", "#2f7a30", "#56a046", "#6a9a3a"][k % 4]; c.beginPath(); c.arc(X + (rz() - 0.5) * Hh * 0.7, Y - Hh * (0.6 + rz() * 0.35), Hh * (0.1 + rz() * 0.06), 0, 7); c.fill(); }
+    for (let k = 0; k < 26; k++) { const ax = X + (rz() - 0.5) * Hh * 0.75, ay = Y - Hh * (0.5 + rz() * 0.42); c.fillStyle = k % 5 ? "#c0272d" : "#e2c22a"; c.beginPath(); c.arc(ax, ay, Hh * 0.018, 0, 7); c.fill(); }
+    for (let k = 0; k < 6; k++) { c.fillStyle = "#b3212c"; c.beginPath(); c.arc(X + (rz() - 0.5) * Hh * 0.6, Y - rz() * Hh * 0.04, Hh * 0.017, 0, 7); c.fill(); }
+  }
+  if (has("pilze")) [[0.55, 0.95, 0.03], [0.6, 0.97, 0.022], [0.12, 0.94, 0.026], [0.9, 0.96, 0.03]].forEach(([fx, fy, fr]) => {
+    const x = fx * w, y = fy * h, r = fr * h;
+    c.fillStyle = "#f2ece0"; c.fillRect(x - r * 0.22, y - r * 0.9, r * 0.44, r * 0.9);
+    c.fillStyle = "#d0221a"; c.beginPath(); c.ellipse(x, y - r * 0.9, r, r * 0.6, 0, Math.PI, 0); c.fill();
+    c.fillStyle = "#fff"; [[-0.5, -1.15], [0, -1.35], [0.45, -1.1], [-0.15, -1.05]].forEach(([dx, dy]) => { c.beginPath(); c.arc(x + dx * r, y + dy * r, r * 0.1, 0, 7); c.fill(); });
+  });
+  const kuerbisMalen = (x, y, r, gesicht) => {
+    for (const [dx, rw] of [[-0.5, 0.6], [0.5, 0.6], [0, 0.75]]) { c.fillStyle = "#e0701a"; c.beginPath(); c.ellipse(x + dx * r, y, r * rw, r * 0.75, 0, 0, 7); c.fill(); }
+    c.strokeStyle = "rgba(0,0,0,0.15)"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, r * 0.35, r * 0.75, 0, 0, 7); c.stroke();
+    c.strokeStyle = "#4a5a22"; c.lineWidth = r * 0.14; c.beginPath(); c.moveTo(x, y - r * 0.7); c.lineTo(x + r * 0.1, y - r * 1.05); c.stroke();
+    if (gesicht) { c.fillStyle = "#ffcc4a"; c.beginPath(); c.moveTo(x - r * 0.45, y - r * 0.05); c.lineTo(x - r * 0.28, y - r * 0.35); c.lineTo(x - r * 0.1, y - r * 0.05); c.moveTo(x + r * 0.1, y - r * 0.05); c.lineTo(x + r * 0.28, y - r * 0.35); c.lineTo(x + r * 0.45, y - r * 0.05); c.fill();
+      c.beginPath(); c.moveTo(x - r * 0.5, y + r * 0.15); c.quadraticCurveTo(x, y + r * 0.6, x + r * 0.5, y + r * 0.15); c.quadraticCurveTo(x, y + r * 0.35, x - r * 0.5, y + r * 0.15); c.fill();
+      leuchtFeld.push({ x, y, r: r * 1.6 }); }
+  };
+  if (has("schneemann")) {
+    const x = w * 0.75, y = h * 0.92, r = h * 0.07;
+    c.fillStyle = "#f6f9fc"; [[0, 0, 1], [0, -1.55, 0.72], [0, -2.6, 0.5]].forEach(([dx, dy, k]) => { c.beginPath(); c.arc(x + dx * r, y + dy * r, r * k, 0, 7); c.fill(); });
+    c.fillStyle = "rgba(120,140,170,0.18)"; c.beginPath(); c.arc(x, y, r, -0.6, 1.9); c.arc(x - r * 0.25, y - r * 0.2, r * 0.8, 1.9, -0.6, true); c.fill();
+    c.fillStyle = "#222"; [[-0.15, -2.75], [0.15, -2.75], [0, -1.7], [0, -1.35], [0, -1.0]].forEach(([dx, dy]) => { c.beginPath(); c.arc(x + dx * r, y + dy * r, r * 0.06, 0, 7); c.fill(); });
+    c.fillStyle = "#e8761a"; c.beginPath(); c.moveTo(x, y - r * 2.6); c.lineTo(x + r * 0.45, y - r * 2.52); c.lineTo(x, y - r * 2.48); c.fill();
+    c.fillStyle = "#b3212c"; c.fillRect(x - r * 0.6, y - r * 2.15, r * 1.2, r * 0.18); c.fillRect(x + r * 0.25, y - r * 2.1, r * 0.18, r * 0.6);
+    c.fillStyle = "#1a1a1a"; c.fillRect(x - r * 0.45, y - r * 3.05, r * 0.9, r * 0.1); c.fillRect(x - r * 0.3, y - r * 3.55, r * 0.6, r * 0.5);
+    c.strokeStyle = "#5a3a20"; c.lineWidth = r * 0.06; c.beginPath(); c.moveTo(x - r * 0.6, y - r * 1.6); c.lineTo(x - r * 1.3, y - r * 2.1); c.moveTo(x + r * 0.6, y - r * 1.6); c.lineTo(x + r * 1.3, y - r * 2.0); c.stroke();
+  }
+  if (has("ostereier")) for (let k = 0; k < 14; k++) {
+    const x = w * (0.5 + rz() * 0.48), y = h * (0.86 + rz() * 0.12), rr = h * (0.012 + (y / h - 0.86) * 0.1);
+    c.fillStyle = ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a", "#c4407a", "#f07a2a"][k % 6]; c.beginPath(); c.ellipse(x, y, rr, rr * 1.3, (rz() - 0.5) * 0.8, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.7)"; c.fillRect(x - rr, y - rr * 0.1, rr * 2, rr * 0.25);
+    c.strokeStyle = "#4f8a3c"; c.lineWidth = 1.5; c.beginPath(); for (let b = -2; b <= 2; b++) { c.moveTo(x + b * rr * 0.5, y + rr * 1.2); c.lineTo(x + b * rr * 0.7, y + rr * 0.2); } c.stroke();
+  }
+  if (has("strohballen") || has("kuerbisse") || s.id === "einheit") {
+    [[0.62, 0.7, 0.035], [0.7, 0.68, 0.03], [0.8, 0.72, 0.04], [0.15, 0.7, 0.035]].forEach(([fx, fy, fr]) => {
+      const x = fx * w, y = fy * h, r = fr * h;
+      c.fillStyle = "#d9b45a"; c.beginPath(); c.ellipse(x, y, r * 1.1, r, 0, 0, 7); c.fill();
+      c.strokeStyle = "#b8923a"; c.lineWidth = 1.5; for (let k = 1; k < 4; k++) { c.beginPath(); c.ellipse(x - r * 0.4, y, r * 0.18 * k, r * 0.28 * k, 0, 0, 7); c.stroke(); }
+      c.fillStyle = "rgba(0,0,0,0.15)"; c.beginPath(); c.ellipse(x + r * 0.3, y + r, r * 1.2, r * 0.2, 0, 0, 7); c.fill();
+    });
+    if (has("kuerbisse") || s.id === "einheit") [[0.6, 0.93, 0.05], [0.7, 0.96, 0.035], [0.86, 0.92, 0.045], [0.95, 0.97, 0.03]].forEach(([fx, fy, fr]) => kuerbisMalen(fx * w, fy * h, fr * h, false));
+  }
+  if (has("fahne")) {
+    const X = w * 0.78, Y = h * 0.9, top = h * 0.2, fw = h * 0.22, fh = h * 0.13;
+    c.strokeStyle = "#d8d8d8"; c.lineWidth = h * 0.008; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, top); c.stroke();
+    flagge = { x: X, y: top + h * 0.01, w: fw, h: fh };
+  } else flagge = null;
+  if (has("kuerbisfeld")) {
+    [[0.55, 0.9, 0.06], [0.66, 0.95, 0.045], [0.76, 0.88, 0.05], [0.88, 0.94, 0.065], [0.97, 0.89, 0.04], [0.1, 0.92, 0.05], [0.04, 0.96, 0.035]].forEach(([fx, fy, fr]) => kuerbisMalen(fx * w, fy * h, fr * h, has("kuerbisGesichter")));
+    // Vogelscheuche
+    const x = w * 0.66, y = h * 0.78, r = h * 0.05;
+    c.strokeStyle = "#4a3424"; c.lineWidth = r * 0.25; c.beginPath(); c.moveTo(x, y + r * 2.5); c.lineTo(x, y - r * 2); c.moveTo(x - r * 1.8, y - r); c.lineTo(x + r * 1.8, y - r); c.stroke();
+    c.fillStyle = "#6a4a8a"; c.beginPath(); c.moveTo(x - r * 1.2, y - r * 1.2); c.lineTo(x + r * 1.2, y - r * 1.2); c.lineTo(x + r * 0.8, y + r * 1.2); c.lineTo(x - r * 0.8, y + r * 1.2); c.fill();
+    c.fillStyle = "#d9b45a"; c.beginPath(); c.arc(x, y - r * 1.8, r * 0.6, 0, 7); c.fill();
+    c.fillStyle = "#2a1a10"; c.beginPath(); c.moveTo(x - r, y - r * 2.2); c.lineTo(x + r, y - r * 2.2); c.lineTo(x, y - r * 3.4); c.fill();
+  }
+  if (has("sonnenblumen")) for (let k = 0; k < 9; k++) {
+    const x = w * (0.55 + k * 0.055) + (rz() - 0.5) * 10, y = h * (0.72 + (k % 3) * 0.035), r = h * (0.035 + (k % 3) * 0.008);
+    c.strokeStyle = "#3f7a30"; c.lineWidth = Math.max(2, r * 0.15); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2, h); c.stroke();
+    c.fillStyle = "#4f8a3c"; c.beginPath(); c.ellipse(x + r * 0.8, y + r * 2.2, r * 0.9, r * 0.35, 0.5, 0, 7); c.fill();
+    for (let b = 0; b < 16; b++) { const a = b / 16 * Math.PI * 2; c.fillStyle = b % 2 ? "#f2c230" : "#e8a818"; c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, r * 0.4, r * 0.15, a, 0, 7); c.fill(); }
+    c.fillStyle = "#5a3416"; c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.fill();
+  }
+  if (has("pfingstrosen")) [[0.66, 0.9], [0.82, 0.86], [0.95, 0.93]].forEach(([fx, fy]) => {
+    const x = fx * w, y = fy * h, r = h * 0.07;
+    c.fillStyle = "#2f6a2a"; c.beginPath(); c.ellipse(x, y, r * 1.4, r * 0.8, 0, 0, 7); c.fill();
+    for (let k = 0; k < 6; k++) { const bx = x + (rz() - 0.5) * r * 2, by = y - r * 0.4 + (rz() - 0.5) * r * 0.6; c.fillStyle = ["#f2a6c0", "#e47aa0", "#d9628c"][k % 3]; c.beginPath(); c.arc(bx, by, r * 0.28, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.arc(bx - r * 0.06, by - r * 0.06, r * 0.12, 0, 7); c.fill(); }
+  });
+  if (has("tulpen") || has("maibaum")) for (let k = 0; k < 26; k++) {
+    const x = w * (0.55 + rz() * 0.43), y = h * (0.86 + rz() * 0.12), t = h * 0.03;
+    c.strokeStyle = "#3f7a34"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - t); c.stroke();
+    c.fillStyle = ["#e5384a", "#f2c230", "#f07a2a", "#f2f0ea", "#c4407a"][k % 5]; c.beginPath(); c.ellipse(x, y - t, t * 0.22, t * 0.32, 0, 0, 7); c.fill();
+  }
+  if (has("maibaum")) {
+    const X = w * 0.72, Y = h * 0.86, top = h * 0.12;
+    c.strokeStyle = "#f2efe6"; c.lineWidth = h * 0.012; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, top + h * 0.06); c.stroke();
+    c.strokeStyle = "#2a2420"; c.lineWidth = h * 0.012; for (let y = top + h * 0.1; y < Y; y += h * 0.07) { c.beginPath(); c.moveTo(X, y); c.lineTo(X, y + h * 0.008); c.stroke(); }
+    for (let k = 0; k < 12; k++) { c.fillStyle = ["#7fb85e", "#94c860", "#5a9a34"][k % 3]; c.beginPath(); c.arc(X + (rz() - 0.5) * h * 0.08, top + rz() * h * 0.08, h * 0.022, 0, 7); c.fill(); }
+    c.strokeStyle = "#3a7a30"; c.lineWidth = h * 0.012; c.beginPath(); c.ellipse(X, top + h * 0.2, h * 0.07, h * 0.015, 0, 0, 7); c.stroke();
+    ["#e5384a", "#3a7bd5", "#f2c230", "#5aa84a", "#c4407a", "#ffffff"].forEach((f, k) => { const dx = (k - 2.5) * h * 0.028; c.strokeStyle = f; c.lineWidth = h * 0.006; c.beginPath(); c.moveTo(X + dx * 0.5, top + h * 0.205); c.quadraticCurveTo(X + dx * 1.3, top + h * 0.32, X + dx * 1.7, top + h * 0.42); c.stroke(); });
+  }
+  // Regen: nasser, dunklerer Boden mit Pfuetzen; Frost: Reif; Hitze: flimmernder Dunst
+  if (["regen", "niesel", "gewitter"].includes(wa)) {
+    c.fillStyle = "rgba(20,30,45,0.2)"; c.fillRect(0, H0, w, h - H0);
+    for (let k = 0; k < 7; k++) { const t = 0.3 + k * 0.1, py = h * (0.62 + t * 0.36), px = w * (0.43 - t * t * 0.2); c.fillStyle = "rgba(170,190,210,0.55)"; c.beginPath(); c.ellipse(px + (rz() - 0.5) * w * 0.04, py, w * (0.01 + t * 0.03), h * (0.004 + t * 0.008), 0, 0, 7); c.fill(); }
+  }
+  if (!schneeDecke && wt <= -1 && wa !== "schnee") { c.fillStyle = "rgba(235,242,250,0.28)"; c.fillRect(0, H0, w, h - H0); }
+  if (wt >= 28 && hell > 0.5) { const g3 = c.createLinearGradient(0, H0 - h * 0.12, 0, H0 + h * 0.05); g3.addColorStop(0, "rgba(255,230,170,0)"); g3.addColorStop(1, "rgba(255,230,170,0.35)"); c.fillStyle = g3; c.fillRect(0, H0 - h * 0.12, w, h * 0.17); }
+  if (dunkel > 0.15) { const g2 = c.createLinearGradient(0, h * 0.3, 0, H0); g2.addColorStop(0, "rgba(4,10,28,0)"); g2.addColorStop(1, `rgba(4,10,28,${(dunkel * 0.6).toFixed(2)})`); c.fillStyle = g2; c.fillRect(0, h * 0.3, w, H0 - h * 0.3); c.fillStyle = `rgba(4,10,28,${(dunkel * 0.6).toFixed(2)})`; c.fillRect(0, H0, w, h); }
+}
+const halme = Array.from({ length: 140 }, (_, k) => ({ x: Math.random(), l: 0.03 + Math.random() * 0.05, p: Math.random() * 6, f: ["#4f8a3c", "#3f7a30", "#6aa548"][k % 3] }));
+function halmeMalen(c, w, h) {
+  if (schneeDecke || aktSzene.land === "kahl") return;
+  const wind = 0.4 + (wetter ? wetter.wind / 25 : 0.3);
+  c.lineWidth = Math.max(1, h / 400);
+  for (const g of halme) {
+    g.p += 0.04; const dx = Math.sin(g.p + g.x * 8) * g.l * h * 0.25 * wind;
+    c.strokeStyle = aktSzene.land === "herbst" ? "#8a7a3a" : g.f;
+    c.beginPath(); c.moveTo(g.x * w, h); c.quadraticCurveTo(g.x * w + dx * 0.3, h * (1 - g.l * 0.5), g.x * w + dx, h * (1 - g.l)); c.stroke();
+  }
+}
+
+// ---- Teilchen (Schnee, Blueten, Laub, Regen, Gluehwuermchen) ----
+let teile = [], teilArt = "";
+function teilArtBestimmen() {
+  const s = aktSzene, a = wetter ? wetter.art : null;
+  if (a === "schnee") return "schnee";
+  if (a === "regen" || a === "gewitter") return "regen";
+  if (a === "niesel") return "niesel";
+  if (s.wetter === "sommer") return hell < 0.35 ? "gluehwurm" : "keins";
+  if (s.wetter === "falter") return hell < 0.35 ? "gluehwurm" : "falter";
+  if (s.wetter === "schnee") return (a && a !== "bedeckt" && s.id !== "advent") ? "flocken" : "schnee";
+  return s.wetter;
+}
+function neuesTeil(oben) {
+  const t = Math.random();
+  return { x: Math.random() * 1.1 - 0.05, y: oben ? -0.05 - Math.random() * 0.2 : Math.random(), t, p: Math.random() * 6, dreh: Math.random() * 6, f: Math.random() };
+}
+function teileStart() {
+  teilArt = teilArtBestimmen();
+  const n = { schnee: 100, flocken: 25, regen: 90, niesel: 50, bluete: 26, laub: 18, gluehwurm: 14, falter: 7, keins: 0 }[teilArt] || 0;
+  teile = Array.from({ length: Math.round(n * (document.body.classList.contains("draussen") ? 1.6 : 1)) }, () => neuesTeil(false)).sort((a, b) => a.t - b.t);
+}
+let sturm = 0, sturmZiel = 0;
+function teileMalen(c, w, h, vonT, bisT) {
+  const windBasis = wetter ? Math.min(1, wetter.wind / 40) : 0.2, ts = document.body.classList.contains("draussen") ? h / 350 : 1;
+  for (const f of teile) {
+    if (f.t < vonT || f.t >= bisT) continue;
+    f.p += 0.02 + f.t * 0.03;
+    if (teilArt === "schnee" || teilArt === "flocken") {
+      f.y += 0.0007 + f.t * 0.0022; f.x += sturm * (0.4 + f.t) + windBasis * 0.0008 + Math.sin(f.p) * 0.0006 * (1 + f.t);
+      c.fillStyle = `rgba(255,255,255,${(0.45 + f.t * 0.5).toFixed(2)})`; c.beginPath(); c.arc(f.x * w, f.y * h, (0.5 + f.t * f.t * 2.6) * ts, 0, 7); c.fill();
+    } else if (teilArt === "regen" || teilArt === "niesel") {
+      const v = teilArt === "regen" ? 0.02 + f.t * 0.02 : 0.008 + f.t * 0.006, dx = windBasis * 0.006;
+      f.y += v; f.x += dx;
+      c.strokeStyle = `rgba(200,215,235,${(0.25 + f.t * 0.4).toFixed(2)})`; c.lineWidth = (0.6 + f.t) * ts; c.beginPath(); c.moveTo(f.x * w, f.y * h); c.lineTo((f.x - dx * 1.5) * w, (f.y - v * 1.5) * h); c.stroke();
+    } else if (teilArt === "bluete" || teilArt === "laub") {
+      const laub = teilArt === "laub";
+      f.y += laub ? 0.0016 + f.t * 0.002 : 0.0007 + f.t * 0.0011; f.x += Math.sin(f.p) * 0.0018 + windBasis * 0.0012 + sturm; f.dreh += 0.05 + f.t * 0.05;
+      c.save(); c.translate(f.x * w, f.y * h); c.rotate(f.dreh); c.scale(1, Math.abs(Math.sin(f.dreh * 0.7)) * 0.8 + 0.2);
+      c.fillStyle = laub ? ["#d9822a", "#c9542a", "#e8b030", "#a8362a"][(f.f * 4) | 0] : ["#f8d6e0", "#fbeef2", "#f4b6c8"][(f.f * 3) | 0];
+      const r = ((laub ? 3 : 2) + f.t * (laub ? 3 : 2)) * ts;
+      c.beginPath(); c.ellipse(0, 0, r, r * 0.55, 0, 0, 7); c.fill(); c.restore();
+    } else if (teilArt === "falter") {
+      f.x += Math.sin(f.p * 0.6 + f.f * 6) * 0.0025 + 0.0004; f.y = 0.62 + f.t * 0.3 + Math.sin(f.p * 0.8 + f.f * 3) * 0.05;
+      const fl = Math.abs(Math.sin(f.p * 4)) * 0.9 + 0.1, gr = (4 + f.t * 5) * ts, fa = ["#f2c230", "#ffffff", "#e8701a", "#7ab0ff"][(f.f * 4) | 0];
+      c.fillStyle = fa; c.beginPath(); c.ellipse(f.x * w - gr * 0.5 * fl, f.y * h, gr * 0.55 * fl, gr * 0.7, 0.3, 0, 7); c.ellipse(f.x * w + gr * 0.5 * fl, f.y * h, gr * 0.55 * fl, gr * 0.7, -0.3, 0, 7); c.fill();
+      c.fillStyle = "#2a1a10"; c.fillRect(f.x * w - 0.6 * ts, f.y * h - gr * 0.5, 1.2 * ts, gr);
+      if (f.x > 1.05) f.x = -0.05; if (f.x < -0.05) f.x = 1.05;
+      continue;
+    } else if (teilArt === "gluehwurm") {
+      f.x += Math.sin(f.p * 0.7) * 0.0012; f.y = 0.6 + f.t * 0.3 + Math.sin(f.p * 0.5) * 0.04;
+      const a = Math.max(0, Math.sin(f.p * 1.3 + f.f * 6));
+      c.fillStyle = `rgba(210,255,120,${(a * 0.9).toFixed(2)})`; c.beginPath(); c.arc(f.x * w, f.y * h, (1.2 + a * 1.2) * ts, 0, 7); c.fill();
+      if (f.x > 1.05) f.x = -0.05; if (f.x < -0.05) f.x = 1.05;
+      continue;
+    }
+    if (f.y > 1.02 || f.x > 1.1 || f.x < -0.1) Object.assign(f, neuesTeil(true), { t: f.t, f: f.f });
+  }
+}
+
+// ---- Vorbeiflieger ----
+const fliegerTest = VORGABE.flieger;
+let flieger = null, fliegerNaechster = Date.now() + (fliegerTest ? 0 : 20000);
+const funkeln = [], raketen = [], funken = [];
+let fliegerErzwungen = false;
+function vogel(c, x, y, s, ph, farbe) {
+  const f = Math.sin(ph) * 4 * s;
+  c.strokeStyle = farbe; c.lineWidth = 1.4 * s; c.beginPath(); c.moveTo(x - 6 * s, y - f); c.quadraticCurveTo(x - 3 * s, y - 2 * s, x, y); c.quadraticCurveTo(x + 3 * s, y - 2 * s, x + 6 * s, y - f); c.stroke();
+}
+function taube(c, x, y, s, ph) {
+  const f = Math.sin(ph) * 7;
+  c.fillStyle = "#f6f6f2";
+  c.beginPath(); c.ellipse(x, y, 9 * s, 4 * s, -0.1, 0, 7); c.fill();
+  c.beginPath(); c.arc(x + 9 * s, y - 2 * s, 3 * s, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(x - 2 * s, y - 2 * s); c.quadraticCurveTo(x - 6 * s, y - (10 + f) * s, x - 14 * s, y - (6 + f) * s); c.quadraticCurveTo(x - 6 * s, y - 2 * s, x + 3 * s, y - 1 * s); c.fill();
+  c.beginPath(); c.moveTo(x - 9 * s, y); c.lineTo(x - 15 * s, y - 2 * s); c.lineTo(x - 15 * s, y + 3 * s); c.fill();
+  c.fillStyle = "#e8a020"; c.fillRect(x + 11.5 * s, y - 2.5 * s, 2.5 * s, 1.2 * s);
+}
+function hase(c, x, y, s, ph) {
+  const hop = Math.abs(Math.sin(ph)) * 10 * s;
+  c.fillStyle = "#9a8068";
+  c.beginPath(); c.ellipse(x, y - hop - 6 * s, 10 * s, 7 * s, -0.25 + Math.cos(ph) * 0.15, 0, 7); c.fill();
+  c.beginPath(); c.arc(x + 9 * s, y - hop - 12 * s, 4.5 * s, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(x + 8 * s, y - hop - 21 * s, 1.8 * s, 6.5 * s, -0.3, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 11 * s, y - hop - 21 * s, 1.8 * s, 6.5 * s, 0.1, 0, 7); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x - 10 * s, y - hop - 7 * s, 3 * s, 0, 7); c.fill();
+  c.fillStyle = "#2a2a2a"; c.beginPath(); c.arc(x + 11 * s, y - hop - 13 * s, 0.9 * s, 0, 7); c.fill();
+  // Korb mit Eiern
+  c.fillStyle = "#a8833a"; c.fillRect(x - 2 * s, y - hop - 4 * s, 9 * s, 5 * s);
+  ["#e5384a", "#f2c230", "#3a7bd5"].forEach((f, k) => { c.fillStyle = f; c.beginPath(); c.ellipse(x + (k * 3) * s - 0.5 * s, y - hop - 5 * s, 1.5 * s, 2 * s, 0, 0, 7); c.fill(); });
+}
+function hexe(c, x, y, s, ph) {
+  c.fillStyle = "#120c16"; c.strokeStyle = "#120c16";
+  c.lineWidth = 1.6 * s; c.beginPath(); c.moveTo(x - 22 * s, y + 4 * s); c.lineTo(x + 16 * s, y - 2 * s); c.stroke();
+  c.beginPath(); c.moveTo(x - 22 * s, y + 4 * s); c.lineTo(x - 34 * s, y - 1 * s); c.lineTo(x - 34 * s, y + 10 * s); c.fill();
+  c.beginPath(); c.moveTo(x - 6 * s, y); c.lineTo(x + 2 * s, y - 14 * s); c.lineTo(x + 8 * s, y - 1 * s); c.fill();
+  c.beginPath(); c.moveTo(x - 4 * s, y - 6 * s); c.quadraticCurveTo(x - 16 * s, y - (8 + Math.sin(ph) * 4) * s, x - 20 * s, y - 2 * s); c.lineTo(x - 2 * s, y); c.fill();
+  c.beginPath(); c.arc(x + 3 * s, y - 16 * s, 3.2 * s, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(x - 5 * s, y - 18 * s); c.lineTo(x + 11 * s, y - 18 * s); c.lineTo(x + 1 * s, y - 31 * s); c.fill();
+  c.beginPath(); c.moveTo(x + 4 * s, y - 2 * s); c.lineTo(x + 8 * s, y + 6 * s); c.stroke();
+  // Katze hinten
+  c.beginPath(); c.arc(x - 14 * s, y - 1 * s, 3 * s, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 16 * s, y - 3 * s); c.lineTo(x - 15 * s, y - 6 * s); c.lineTo(x - 13 * s, y - 3.5 * s); c.fill();
+}
+function ballon(c, x, y, s, farben) {
+  for (let k = 0; k < farben.length; k++) {
+    c.fillStyle = farben[k]; c.beginPath(); c.moveTo(x, y + 18 * s);
+    const a0 = -Math.PI + k * Math.PI / farben.length, a1 = a0 + Math.PI / farben.length;
+    c.ellipse(x, y, 14 * s, 17 * s, 0, a0, a1); c.closePath(); c.fill();
+  }
+  c.fillStyle = farben[0]; c.beginPath(); c.moveTo(x - 14 * s, y); c.quadraticCurveTo(x - 10 * s, y + 14 * s, x - 4 * s, y + 20 * s); c.lineTo(x + 4 * s, y + 20 * s); c.quadraticCurveTo(x + 10 * s, y + 14 * s, x + 14 * s, y); c.fill();
+  c.fillStyle = "rgba(0,0,0,0.15)"; c.beginPath(); c.ellipse(x - 5 * s, y, 6 * s, 16 * s, 0, 0, 7); c.fill();
+  c.strokeStyle = "#5a4030"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 4 * s, y + 20 * s); c.lineTo(x - 3 * s, y + 25 * s); c.moveTo(x + 4 * s, y + 20 * s); c.lineTo(x + 3 * s, y + 25 * s); c.stroke();
+  c.fillStyle = "#8a6438"; c.fillRect(x - 3.5 * s, y + 25 * s, 7 * s, 5 * s);
+}
+function bollerwagen(c, x, y, s, ph) {
+  const mann = (mx, hut) => {
+    const b = Math.sin(ph) * 4 * s;
+    c.strokeStyle = "#2a2a3a"; c.lineWidth = 2.2 * s; c.beginPath(); c.moveTo(mx, y - 12 * s); c.lineTo(mx - b, y); c.moveTo(mx, y - 12 * s); c.lineTo(mx + b, y); c.stroke();
+    c.fillStyle = hut; c.fillRect(mx - 3.5 * s, y - 24 * s, 7 * s, 13 * s);
+    c.fillStyle = "#f0c8a0"; c.beginPath(); c.arc(mx, y - 27.5 * s, 3.2 * s, 0, 7); c.fill();
+    c.fillStyle = "#3a2a1a"; c.fillRect(mx - 4.5 * s, y - 31.5 * s, 9 * s, 1.6 * s); c.fillRect(mx - 3 * s, y - 34 * s, 6 * s, 3 * s);
+  };
+  mann(x + 26 * s, "#3a6ab0");
+  c.strokeStyle = "#3a2a1a"; c.lineWidth = 1.4 * s; c.beginPath(); c.moveTo(x + 12 * s, y - 7 * s); c.lineTo(x + 24 * s, y - 16 * s); c.stroke();
+  c.fillStyle = "#8a5a2a"; c.fillRect(x - 14 * s, y - 12 * s, 26 * s, 8 * s);
+  c.fillStyle = "#c9a020"; c.fillRect(x - 10 * s, y - 18 * s, 16 * s, 6 * s);
+  for (let k = 0; k < 4; k++) { c.fillStyle = "#4a2a10"; c.fillRect(x - 9 * s + k * 4 * s, y - 21 * s, 2 * s, 3 * s); }
+  [-9, 7].forEach(dx => { c.fillStyle = "#2a2a2a"; c.beginPath(); c.arc(x + dx * s, y - 2 * s, 3.5 * s, 0, 7); c.fill(); });
+  mann(x - 26 * s, "#b03a3a");
+}
+function storch(c, x, y, s, ph) {
+  const f = Math.sin(ph) * 6 * s;
+  c.fillStyle = "#f6f4ee"; c.beginPath(); c.ellipse(x, y, 11 * s, 3.5 * s, -0.05, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(x - 4 * s, y - 1 * s); c.quadraticCurveTo(x - 6 * s, y - (12 + f) * s, x - 20 * s, y - (6 + f) * s); c.lineTo(x + 6 * s, y - 1 * s); c.fill();
+  c.fillStyle = "#1a1a1a"; c.beginPath(); c.moveTo(x - 12 * s, y - (5 + f * 0.7) * s); c.lineTo(x - 20 * s, y - (6 + f) * s); c.lineTo(x - 13 * s, y - (2 + f * 0.6) * s); c.fill();
+  c.strokeStyle = "#f6f4ee"; c.lineWidth = 2.4 * s; c.beginPath(); c.moveTo(x + 9 * s, y - 1 * s); c.lineTo(x + 18 * s, y - 2 * s); c.stroke();
+  c.strokeStyle = "#e0401a"; c.lineWidth = 1.4 * s; c.beginPath(); c.moveTo(x + 18 * s, y - 2 * s); c.lineTo(x + 26 * s, y - 1 * s); c.moveTo(x - 10 * s, y + 1 * s); c.lineTo(x - 24 * s, y + 3 * s); c.stroke();
+}
+function kranich(c, x, y, s, ph) {
+  const f = Math.sin(ph) * 5 * s;
+  c.strokeStyle = "#6a6e74"; c.lineWidth = 1.6 * s; c.lineCap = "round";
+  c.beginPath(); c.moveTo(x - 12 * s, y - f); c.quadraticCurveTo(x - 4 * s, y - 2 * s, x, y); c.quadraticCurveTo(x + 4 * s, y - 2 * s, x + 12 * s, y - f); c.stroke();
+  c.beginPath(); c.moveTo(x - 6 * s, y + 0.5 * s); c.lineTo(x + 10 * s, y); c.stroke();
+  c.strokeStyle = "#3a3e44"; c.lineWidth = 0.9 * s; c.beginPath(); c.moveTo(x - 6 * s, y + 0.5 * s); c.lineTo(x - 15 * s, y + 1.5 * s); c.stroke();
+}
+let drachenT = 0;
+function drachenMalen(c, w, h) {
+  if (hell < 0.3) return;
+  drachenT += 0.03; const wind = wetter ? Math.min(1.5, wetter.wind / 15) : 0.6;
+  const x = w * (0.8 + Math.sin(drachenT * 0.7) * 0.03 * wind), y = h * (0.3 + Math.sin(drachenT * 1.1) * 0.025), r = h * 0.05, rot = Math.sin(drachenT * 1.3) * 0.15 * wind;
+  c.strokeStyle = "rgba(240,240,240,0.7)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y + r); c.quadraticCurveTo(w * 0.74, h * 0.65, w * 0.68, h * 1.02); c.stroke();
+  c.save(); c.translate(x, y); c.rotate(rot);
+  [["#e5384a", 0, -1, 1, 0], ["#f2c230", 1, 0, 0, 1.6], ["#3a7bd5", 0, 1.6, -1, 0], ["#5aa84a", -1, 0, 0, -1]].forEach(([f, ax, ay, bx, by]) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, 0); c.lineTo(ax * r * 0.8, ay * r); c.lineTo(bx * r * 0.8, by * r); c.fill(); });
+  c.restore();
+  c.strokeStyle = "#e8e0cc"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y + r * 1.6);
+  for (let k = 1; k <= 8; k++) c.lineTo(x + Math.sin(drachenT * 3 + k) * r * 0.3 - k * r * 0.12, y + r * 1.6 + k * r * 0.35);
+  c.stroke();
+  for (let k = 1; k <= 8; k += 2) { c.fillStyle = ["#e5384a", "#f2c230", "#3a7bd5", "#5aa84a"][(k >> 1) % 4]; c.beginPath(); c.arc(x + Math.sin(drachenT * 3 + k) * r * 0.3 - k * r * 0.12, y + r * 1.6 + k * r * 0.35, r * 0.1, 0, 7); c.fill(); }
+}
+// bewegte Landschafts-Extras
+let schnuppe = null;
+const laeufer = Array.from({ length: 4 }, (_, k) => ({ t: k / 4, v: 0.0012 + k * 0.0003, p: k }));
+function bewegteExtras(c, w, h) {
+  const ex = aktSzene.extras || [];
+  if (seeFlaeche && seeFlaeche.eis) for (const l of laeufer) {
+    l.t += l.v; l.p += 0.2;
+    const a = l.t * Math.PI * 2, x = seeFlaeche.x + Math.cos(a) * seeFlaeche.rx * 0.7, y = seeFlaeche.y + Math.sin(a) * seeFlaeche.ry * 0.5, s2 = (LH || h) / 400;
+    c.strokeStyle = "#2a2a3a"; c.lineWidth = 2 * s2; c.beginPath(); c.moveTo(x, y - 10 * s2); c.lineTo(x - Math.sin(l.p) * 4 * s2, y); c.moveTo(x, y - 10 * s2); c.lineTo(x + Math.sin(l.p) * 4 * s2, y); c.stroke();
+    c.fillStyle = ["#c0272d", "#2f5f9e", "#2f8a4f", "#e2b84a"][laeufer.indexOf(l)]; c.fillRect(x - 3 * s2, y - 20 * s2, 6 * s2, 10 * s2);
+    c.fillStyle = "#f0c8a0"; c.beginPath(); c.arc(x, y - 23 * s2, 2.6 * s2, 0, 7); c.fill();
+  }
+  if (seeFlaeche && !seeFlaeche.eis) {
+    const t = (Date.now() / 60000) % 1, x = seeFlaeche.x - seeFlaeche.rx * 0.7 + t * seeFlaeche.rx * 1.4, y = seeFlaeche.y + seeFlaeche.ry * 0.1, s2 = (LH || h) / 300;
+    c.fillStyle = "#7a4a2a"; c.beginPath(); c.moveTo(x - 10 * s2, y); c.lineTo(x + 10 * s2, y); c.lineTo(x + 7 * s2, y + 3 * s2); c.lineTo(x - 7 * s2, y + 3 * s2); c.fill();
+    c.fillStyle = "#f6f4ee"; c.beginPath(); c.moveTo(x, y - 1); c.lineTo(x, y - 22 * s2); c.lineTo(x + 9 * s2, y - 2 * s2); c.fill(); c.beginPath(); c.moveTo(x - 1, y - 18 * s2); c.lineTo(x - 7 * s2, y - 2 * s2); c.lineTo(x - 1, y - 2 * s2); c.fill();
+  }
+  if (ex.includes("maehdrescher") && hell > 0.3) {
+    const t = (Date.now() / 90000) % 1, x = w * (1.02 - t * 0.42), y = LDY + (LH || h) * 0.72, s2 = (LH || h) / 250;
+    c.fillStyle = "rgba(210,190,120,0.35)"; c.beginPath(); c.ellipse(x + 30 * s2, y - 6 * s2, 25 * s2, 9 * s2, 0, 0, 7); c.fill();
+    c.fillStyle = "#3a8a3a"; c.fillRect(x - 12 * s2, y - 16 * s2, 26 * s2, 12 * s2); c.fillRect(x - 2 * s2, y - 24 * s2, 12 * s2, 9 * s2);
+    c.fillStyle = "#cfe8f0"; c.fillRect(x, y - 22 * s2, 8 * s2, 5 * s2);
+    c.fillStyle = "#c9a020"; c.fillRect(x - 24 * s2, y - 7 * s2, 14 * s2, 5 * s2);
+    c.fillStyle = "#1a1a1a"; c.beginPath(); c.arc(x - 6 * s2, y - 2 * s2, 4.5 * s2, 0, 7); c.arc(x + 10 * s2, y - 1 * s2, 3 * s2, 0, 7); c.fill();
+  }
+  if (ex.includes("sternschnuppen") && hell < 0.3) {
+    if (!schnuppe && Math.random() < 0.01) schnuppe = { x: 0.2 + Math.random() * 0.6, y: 0.05 + Math.random() * 0.2, l: 1 };
+    if (schnuppe) { schnuppe.x += 0.012; schnuppe.y += 0.006; schnuppe.l -= 0.05; const g = c.createLinearGradient(schnuppe.x * w, schnuppe.y * h, (schnuppe.x - 0.08) * w, (schnuppe.y - 0.04) * h);
+      g.addColorStop(0, `rgba(255,255,255,${schnuppe.l.toFixed(2)})`); g.addColorStop(1, "rgba(255,255,255,0)"); c.strokeStyle = g; c.lineWidth = 2; c.beginPath(); c.moveTo(schnuppe.x * w, schnuppe.y * h); c.lineTo((schnuppe.x - 0.08) * w, (schnuppe.y - 0.04) * h); c.stroke(); if (schnuppe.l <= 0) schnuppe = null; }
+  }
+}
+function feuerwerkSchritt(c, w, h) {
+  const d = jetzt(), silvesterNacht = (d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 18) || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 3);
+  const rate = (silvesterNacht || fliegerTest ? 0.03 : 0.008) * (VORGABE.ausgabe === "zuhause" ? 2.5 : 1);
+  if (hell < 0.4 && Math.random() < rate) raketen.push({ x: 0.15 + Math.random() * 0.7, y: 0.9, v: 0.012 + Math.random() * 0.008, ziel: 0.15 + Math.random() * 0.3, f: ["#ff5a5a", "#ffd84a", "#6ab0ff", "#7dff8a", "#ff8ad8", "#ffffff"][(Math.random() * 6) | 0] });
+  for (let k = raketen.length - 1; k >= 0; k--) {
+    const r = raketen[k]; r.y -= r.v;
+    c.fillStyle = "rgba(255,220,150,0.9)"; c.fillRect(r.x * w, r.y * h, 1.5, 3);
+    if (r.y <= r.ziel) { for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, v = 0.004 + Math.random() * 0.004; funken.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, f: r.f }); } raketen.splice(k, 1); }
+  }
+  for (let k = funken.length - 1; k >= 0; k--) {
+    const f = funken[k]; f.x += f.vx; f.y += f.vy; f.vy += 0.00012; f.vx *= 0.985; f.l -= 0.018;
+    if (f.l <= 0) { funken.splice(k, 1); continue; }
+    const fs = document.body.classList.contains("draussen") ? 3.2 : 1.8; c.globalAlpha = f.l; c.fillStyle = f.f; c.fillRect(f.x * w, f.y * h, fs, fs);
+  }
+  c.globalAlpha = 1;
+}
+function fliegerSchritt(c, w, h, jetztMs, fT) {
+  const art = aktSzene.flieger;
+  if (art === "feuerwerk") { feuerwerkSchritt(c, w, h); return; }
+  if (art === "keins") return;
+  if (art === "drachen") { drachenMalen(c, w, h); return; }
+  const tagsueber = ["voegel", "gaense", "ballon", "ballonDE", "bollerwagen", "tauben", "stoerche", "kraniche"].includes(art);
+  if (!flieger && jetztMs >= fliegerNaechster) {
+    if (tagsueber && hell < 0.3 && !fliegerTest && !fliegerErzwungen) { fliegerNaechster = jetztMs + 60000; return; }
+    flieger = { x: ["ballon", "ballonDE", "bollerwagen", "hase"].includes(art) ? -0.12 : -0.5, y: 0.2 + Math.random() * 0.2, ph: 0 }; fliegerErzwungen = false;
+  }
+  if (!flieger) return;
+  const gross = document.body.classList.contains("draussen"), sk = gross ? (LH || h) / 330 : w / 180, F2 = flieger;
+  const tempo = { santa: 0.0055, voegel: 0.005, gaense: 0.0035, stoerche: 0.0022, kraniche: 0.003, hexe: 0.006, tauben: 0.0045, ballon: 0.0012, ballonDE: 0.0012, hase: 0.0035, bollerwagen: 0.0016 }[art] || 0.004;
+  F2.x += tempo; F2.ph += art === "ballon" || art === "ballonDE" ? 0.05 : art === "hase" ? 0.22 : 0.45;
+  const X = F2.x * w * 1.6 - w * 0.1;
+  if (art === "santa") {
+    const Y = (F2.y + Math.sin(F2.x * 5) * 0.03 - F2.x * 0.08) * h;
+    if (fT % 2 === 0) funkeln.push({ x: X - 22 * sk, y: Y + 6 * sk, l: 1, vx: (Math.random() - 0.5) * 0.4, vy: Math.random() * 0.5 });
+    c.save(); c.translate(X, Y); c.scale(sk, sk); c.rotate(-0.06); schlitten(c, 0, 0, F2.ph); c.restore();
+  } else if (art === "voegel" || art === "gaense") {
+    const n = art === "gaense" ? 9 : 5, farbe = art === "gaense" ? "#3a3a3a" : "#2a2a30";
+    for (let k = 0; k < n; k++) {
+      const off = art === "gaense" ? [Math.ceil(k / 2) * -10, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6] : [k * -12 + Math.sin(k * 3) * 6, Math.cos(k * 2.2) * 8];
+      vogel(c, X + off[0] * sk, F2.y * h + off[1] * sk, sk * (art === "gaense" ? 1.2 : 0.8), F2.ph + k, farbe);
+    }
+  } else if (art === "stoerche") {
+    for (let k = 0; k < 2; k++) storch(c, X - k * 50 * sk, F2.y * h + k * 14 * sk + Math.sin(F2.ph * 0.15 + k) * 5 * sk, sk * 1.1, F2.ph * 0.35 + k);
+  } else if (art === "kraniche") {
+    for (let k = 0; k < 11; k++) { const off = [Math.ceil(k / 2) * -14, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 7]; kranich(c, X + off[0] * sk, F2.y * h + off[1] * sk, sk * 0.9, F2.ph + k * 0.6); }
+  } else if (art === "tauben") {
+    for (let k = 0; k < 3; k++) taube(c, X - k * 22 * sk, F2.y * h + Math.sin(F2.ph * 0.3 + k) * 4 * sk + k * 6 * sk, sk * 0.9, F2.ph + k * 1.3);
+  } else if (art === "hexe") {
+    c.save(); c.translate(X, (F2.y + Math.sin(F2.x * 6) * 0.04) * h); c.rotate(-0.08); hexe(c, 0, 0, sk, F2.ph); c.restore();
+  } else if (art === "ballon" || art === "ballonDE") {
+    ballon(c, X, (0.2 + Math.sin(F2.ph * 0.2) * 0.02) * h, sk * 1.3, art === "ballonDE" ? ["#1a1a1a", "#d0161e", "#f2c200"] : ["#e5384a", "#f2c230", "#3a7bd5", "#f2c230"]);
+  } else if (art === "hase") {
+    hase(c, gross ? w * 0.3 + (X - w * 0.3) * 0.6 : X, gross ? LDY + (LH || h) * 0.93 : h * 0.9, sk * 0.9, F2.ph);
+  } else if (art === "bollerwagen") {
+    if (gross) { const t = Math.min(1, Math.max(0, F2.x)); bollerwagen(c, w * (0.43 - 0.2 * t * t), LDY + (LH || h) * (0.62 + 0.36 * t), sk * (0.25 + 0.9 * t), F2.ph); } else bollerwagen(c, X, h * 0.9, sk * 0.8, F2.ph);
+  }
+  if (F2.x > 1.05) { flieger = null; fliegerNaechster = jetztMs + (fliegerTest ? 1500 : 90000 + Math.random() * 90000); }
+}
+
+// ---- Hauptschleife Fenster ----
+const sterne = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * 0.55, r: 0.3 + Math.random() * 0.8, p: Math.random() * 6 }));
+let fT = 0, blitz = 0;
+setInterval(() => {
+  if (document.hidden && !HINTERGRUND) return; // App im Hintergrund: nichts rechnen
+  groesse(); fT++;
+  const w = FWB, h = FHB, c = sx;
+  const key = aktSzene.id + "|" + Math.round(hell * 10) + "|" + (wetter ? wetter.art + Math.round(wetter.temp / 3) : "-") + "|" + w + "x" + h;
+  if (fensterNeu || key !== hgKey) { hgKey = key; fensterNeu = false; hintergrundMalen(); if (teilArt !== teilArtBestimmen()) teileStart(); }
+  c.drawImage(hg, 0, 0, w, h);
+  if (hell < 0.5 && hgTrueb < 0.6) for (const st of sterne) { st.p += 0.05; c.fillStyle = `rgba(255,255,240,${((0.35 + Math.sin(st.p) * 0.25) * (1 - hell * 2)).toFixed(2)})`; c.fillRect(st.x * w, st.y * h, st.r * 1.4, st.r * 1.4); }
+  // Wolken
+  for (const wo of wolken) {
+    wo.x += 0.00025 * (1 + (wetter ? wetter.wind / 20 : 0.5)); if (wo.x > 1.3) wo.x = -0.4;
+    const g = Math.round(150 + hell * 100 - hgTrueb * 60);
+    c.fillStyle = `rgba(${g},${g},${g + 8},${(0.35 + hgTrueb * 0.45).toFixed(2)})`;
+    const X = wo.x * w, Y = wo.y * h, R = (document.body.classList.contains("draussen") ? w * 0.055 : w * 0.12) * wo.s;
+    c.beginPath(); c.arc(X, Y, R, 0, 7); c.arc(X + R * 0.9, Y + R * 0.2, R * 0.75, 0, 7); c.arc(X - R * 0.9, Y + R * 0.25, R * 0.7, 0, 7); c.fill();
+  }
+  if (Math.random() < 0.004) sturmZiel = (Math.random() - 0.3) * 0.004;
+  sturmZiel *= 0.995; sturm += (sturmZiel - sturm) * 0.02;
+  teileMalen(c, w, h, 0, 0.55);
+  fliegerSchritt(c, w, h, Date.now(), fT);
+  for (let k = funkeln.length - 1; k >= 0; k--) {
+    const f = funkeln[k]; f.l -= 0.025; f.x += f.vx; f.y += f.vy;
+    if (f.l <= 0) { funkeln.splice(k, 1); continue; }
+    c.fillStyle = `rgba(255,${(200 + Math.random() * 55) | 0},120,${(f.l * 0.9).toFixed(2)})`; c.fillRect(f.x, f.y, 1.4, 1.4);
+  }
+  teileMalen(c, w, h, 0.55, 1.01);
+  if (document.body.classList.contains("draussen")) {
+    halmeMalen(c, w, h);
+    bewegteExtras(c, w, h);
+    for (const l of leuchtFeld) {
+      const a = l.fenster ? (hell < 0.5 ? 0.9 : 0.15) : 0.55 + Math.random() * 0.25;
+      if (l.fenster) { c.fillStyle = `rgba(255,214,120,${a})`; c.fillRect(l.x, l.y, l.r * 1.6, l.r * 1.4); continue; }
+      const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, `rgba(255,170,50,${(a * (1 - hell * 0.7)).toFixed(2)})`); g.addColorStop(1, "rgba(255,120,20,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(l.x, l.y, l.r, 0, 7); c.fill();
+    }
+    if (flagge) {
+      const f = flagge, t = fT * 0.15;
+      ["#1a1a1a", "#d0161e", "#f2c200"].forEach((farbe, k) => {
+        c.fillStyle = farbe; c.beginPath();
+        const y0 = f.y + k * f.h / 3, y1 = y0 + f.h / 3;
+        c.moveTo(f.x, y0);
+        for (let i = 0; i <= 10; i++) { const x = f.x + f.w * i / 10; c.lineTo(x, y0 + Math.sin(t + i * 0.7) * f.h * 0.06 * i / 10); }
+        for (let i = 10; i >= 0; i--) { const x = f.x + f.w * i / 10; c.lineTo(x, y1 + Math.sin(t + i * 0.7) * f.h * 0.06 * i / 10); }
+        c.fill();
+      });
+    }
+  }
+  // Nebel
+  if ((wetter && wetter.art === "nebel") || (aktSzene.extras || []).includes("nebel")) {
+    const n = c.createLinearGradient(0, h * 0.5, 0, h); n.addColorStop(0, "rgba(200,205,215,0)"); n.addColorStop(1, `rgba(200,205,215,${!(wetter && wetter.art === "nebel") ? 0.3 : 0.6})`);
+    c.fillStyle = n; c.fillRect(0, 0, w, h);
+  }
+  // Gewitter
+  // Gewitter: im Heim bewusst ohne Blitze (keine Schreckmomente)
+  if (VORGABE.ausgabe === "zuhause" && wetter && wetter.art === "gewitter") { if (blitz <= 0 && Math.random() < 0.006) blitz = 6; if (blitz > 0) { c.fillStyle = `rgba(255,255,255,${(blitz / 8).toFixed(2)})`; c.fillRect(0, 0, w, h); blitz--; } }
+}, TAKT);
+
+// ================= Szene aufbauen und umschalten =================
+let aktSzene = szeneFuer(jetzt()), szeneSchluessel = "", leuchtPunkte = [];
+function rechtsBauen() {
+  const svg = document.getElementById("baum");
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const alt = seed; seed = 777;
+  const VH = 760, asp = Math.max(0.5, Math.min(0.82, r.width / r.height)), VW = Math.round(VH * asp);
+  svg.setAttribute("viewBox", `0 0 ${VW} ${VH}`);
+  const { e, eimer } = rechtsDeko(aktSzene.rechts, VW, VH);
+  document.getElementById("baumInhalt").innerHTML = e;
+  ["lichterA", "lichterB", "lichterC"].forEach((id, k) => { const l = document.getElementById(id); l.setAttribute("viewBox", `0 0 ${VW} ${VH}`); l.innerHTML = eimer[k]; });
+  document.body.classList.toggle("flackerLicht", aktSzene.rechts === "kuerbisturm");
+  seed = alt;
+}
+let baumTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(baumTimer); baumTimer = setTimeout(rechtsBauen, 200); });
+
+function kaminKerzen(an) {
+  if (!an) return "";
+  let z = "";
+  [[400, 46, 70], [446, 40, 104], [500, 50, 132], [552, 40, 92], [598, 46, 62]].forEach(([x, w, h]) => {
+    z += `<ellipse cx="${x}" cy="672" rx="${w * 0.7}" ry="5" fill="#000" opacity=".35"/>` + kerze(x, 670, w, h, "#f2ead6", true);
+  });
+  return z;
+}
+let feuerAn = true;
+function szeneBauen() {
+  const d = jetzt(), s = aktSzene;
+  flammen = []; leuchtPunkte = [];
+  // Kranz nur im Advent
+  if (s.sims === "advent") { seed = 4242; const st = adventStand(d); kranzBauen(st); document.getElementById("wandschein").setAttribute("opacity", (st.n * 0.25).toFixed(2)); }
+  else { document.getElementById("kranz").innerHTML = ""; document.getElementById("wandschein").setAttribute("opacity", "0.35"); }
+  seed = 99; document.getElementById("simsDeko").innerHTML = simsDeko(s.sims);
+  seed = 123; document.getElementById("socken").innerHTML = haengDeko(s.haengen);
+  rechtsBauen();
+  // Kamin
+  feuerAn = !!s.feuer;
+  document.body.classList.toggle("draussen", s.id !== "advent");
+  seed = 2024; scheiteBauen(feuerAn);
+  document.getElementById("kaminKerzen").innerHTML = kaminKerzen(!feuerAn);
+  fc.style.display = feuerAn ? "" : "none";
+  document.getElementById("glut").style.display = feuerAn ? "" : "none";
+  document.getElementById("glutbett").style.display = feuerAn ? "" : "none";
+  if (!feuerAn) { licht.style.opacity = ".3"; boden.style.opacity = ".35"; glowAlt = ""; }
+  // Flammen + Leuchten als HTML
+  let h = "";
+  leuchtPunkte.forEach(([x, y, r], k) => { h += `<div class="schein gross" style="left:${(x / 10).toFixed(2)}%;top:${(y / 7.2).toFixed(2)}%;width:${(r / 5).toFixed(1)}%;height:${(r / 3.6).toFixed(1)}%;margin-left:-${(r / 10).toFixed(1)}%;margin-top:-${(r / 7.2).toFixed(1)}%;animation-delay:-${(k * 0.41).toFixed(2)}s"></div>`; });
+  h += flammen.map((f, k) => { const l = (f.x / 10).toFixed(2) + "%", t = (f.y / 7.2).toFixed(2) + "%";
+    return `<div class="schein" style="left:${l};top:${t};animation-delay:-${(k * 0.37).toFixed(2)}s"></div><div class="flamme" style="left:${l};top:${t};animation-delay:-${(k * 0.29).toFixed(2)}s"></div>`; }).join("");
+  document.getElementById("flammen").innerHTML = h;
+  document.body.dataset.szene = s.id;
+  teileStart(); fensterNeu = true;
+  if (s.flieger !== aktFlieger) { aktFlieger = s.flieger; flieger = null; fliegerNaechster = Date.now() + (fliegerTest ? 0 : 20000); }
+}
+let aktFlieger = "";
+function szenePruefen(d, zwingen) {
+  const s = szeneFuer(d);
+  const key = s.id + "|" + s.rechts + "|" + s.feuer + "|" + d.toDateString();
+  hell = s.nacht ? 0 : helligkeit(d);
+  if (!zwingen && key === szeneSchluessel) return;
+  szeneSchluessel = key; aktSzene = s;
+  szeneBauen();
+}
+
+// ---- Uhr und Textzeilen ----
+function tageszeit(d) {
+  const h = d.getHours() + d.getMinutes() / 60;
+  return h < 5 ? "nacht" : h < 9.5 ? "morgen" : h < 11.5 ? "vormittag" : h < 13.5 ? "mittag" : h < 17.5 ? "nachmittag" : h < 22 ? "abend" : "nacht";
+}
+function jahreszeit(d) {
+  // meteorologisch (ganze Monate), fuer die Orientierung am einfachsten
+  const m = d.getMonth();
+  return m >= 2 && m <= 4 ? "Frühling" : m >= 5 && m <= 7 ? "Sommer" : m >= 8 && m <= 10 ? "Herbst" : "Winter";
+}
+const BAUERNREGELN = [
+  ["Ist der Januar hell und weiß, wird der Sommer sicher heiß.", "Wächst das Gras im Januar, ist's im Sommer in Gefahr.", "Wenn's im Januar nicht wintert, kommt die Kälte zu Ostern."],
+  ["Lichtmess im Klee, Ostern im Schnee.", "Weiße Februarnacht bringt viel Kälte über Nacht.", "Wenn's im Februar nicht schneit, schneit's in der Osterzeit."],
+  ["Märzenschnee tut den Saaten weh.", "Ein feuchter März ist des Bauern Schmerz.", "Wie der März fängt an, so ist er auch getan."],
+  ["April, April, der macht, was er will.", "Aprilenregen bringt Segen.", "Wenn der April Spektakel macht, gibt's Heu und Korn in voller Pracht."],
+  ["Ist der Mai kühl und nass, füllt er dem Bauern Scheun' und Fass.", "Mairegen auf die Saaten, dann regnet es Dukaten.", "Pankraz, Servaz, Bonifaz machen erst dem Sommer Platz."],
+  ["Wenn kalt und nass der Juni war, verdirbt er meist das ganze Jahr.", "Ist der Juni warm und nass, gibt's viel Korn und noch mehr Gras.", "Regnet's am Siebenschläfertag, es noch sieben Wochen regnen mag."],
+  ["Was der Juli nicht kocht, kann der September nicht braten.", "Im Juli muss vor Hitze braten, was im September soll geraten.", "Hundstage hell und klar, zeigen an ein gutes Jahr."],
+  ["Hitze an Sankt Dominikus, ein strenger Winter kommen muss.", "Was der August nicht kocht, lässt der September ungebraten.", "Im August viel Regen ist den Trauben kein Segen."],
+  ["Septemberregen ist dem Bauern gelegen.", "Wenn der September noch donnern kann, setzen die Bäume Blüten an.", "Ist Ägidius ein heller Tag, ich dir schönen Herbst ansag'."],
+  ["Warmer Oktober bringt fürwahr uns sehr kalten Februar.", "Ist der Oktober warm und fein, kommt ein scharfer Winter drein.", "Fällt das Laub recht schnell, ist der Winter bald zur Stell'."],
+  ["Wenn's im November donnert, wird's im Winter wenig schneien.", "Ist der Martinstag trüb, wird der Winter auch nicht lieb.", "Hängt das Laub bis November hinein, wird der Winter lange sein."],
+  ["Kalter Dezember mit tiefem Schnee bringt ein fruchtbar Jahr.", "Weihnacht im Klee, Ostern im Schnee.", "Ist's um Weihnacht feucht und nass, gibt es leere Speicher und Fass."]
+];
+function bauernregel(d) { const l = BAUERNREGELN[d.getMonth()]; return l[Math.floor((d.getDate() - 1) / 11) % l.length]; }
+function uhr() {
+  const d = jetzt();
+  document.getElementById("tageszeit").textContent = "Es ist " + tage[d.getDay()] + tageszeit(d);
+  document.getElementById("regel").textContent = bauernregel(d);
+  document.getElementById("zeit").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const a = anlassText(d);
+  document.getElementById("datum").textContent = d.getDate() + ". " + monate[d.getMonth()] + " " + d.getFullYear() + "  ·  " + jahreszeit(d);
+  document.getElementById("anlass").textContent = a;
+  document.getElementById("k100").textContent = kalender100(d);
+  szenePruefen(d);
+}
+
+// ---- Ort fuer das Wetter waehlen (Tippen auf die Temperatur) ----
+document.getElementById("temp").addEventListener("click", () => { if (START) return; const d = document.getElementById("ortDialog"); d.hidden = false; document.getElementById("ortEingabe").value = ""; document.getElementById("ortListe").textContent = "Aktuell: " + WETTER_ORT.name + (window.KaminUpdate ? " · App-Version " + KaminUpdate.version() : ""); });
+document.getElementById("ortHintergrund").hidden = !window.KaminSystem;
+// ---- Updates (App holt neue Versionen von GitHub) ----
+document.getElementById("ortUpdate").hidden = !window.KaminUpdate;
+document.getElementById("ortUpdate").addEventListener("click", () => { document.getElementById("ortListe").textContent = "Suche nach Updates …"; window.KaminUpdate && KaminUpdate.suchen(); });
+function updateStatus(t) { if (START && window.KaminStart) KaminStart.update(t, false); const l = document.getElementById("ortListe"); if (!document.getElementById("ortDialog").hidden) l.textContent = t; else { const h = document.getElementById("updateHinweis"); h.textContent = t; h.hidden = false; clearTimeout(updateStatus.t); updateStatus.t = setTimeout(() => { if (!updateNeu) h.hidden = true; }, 15000); } }
+let updateNeu = "";
+function updateVerfuegbar(v) {
+  updateNeu = v;
+  if (START && window.KaminStart) KaminStart.update("Version " + v + " ist verfügbar.", true);
+  const h = document.getElementById("updateHinweis"); h.textContent = "Update " + v + " verfügbar – jetzt aktualisieren"; h.hidden = false;
+  if (!document.getElementById("ortDialog").hidden) document.getElementById("ortListe").textContent = "Version " + v + " ist verfügbar. Unten rechts auf den gelben Knopf tippen.";
+}
+document.getElementById("updateHinweis").addEventListener("click", () => { if (updateNeu && window.KaminUpdate) KaminUpdate.installieren(); });
+document.getElementById("ortHintergrund").addEventListener("click", () => { document.getElementById("ortDialog").hidden = true; window.KaminSystem && KaminSystem.hintergrundSetzen(); });
+document.getElementById("ortZu").addEventListener("click", () => { document.getElementById("ortDialog").hidden = true; });
+async function ortSuchen() {
+  const n = document.getElementById("ortEingabe").value.trim(), liste = document.getElementById("ortListe");
+  if (!n) return;
+  liste.textContent = "Suche …";
+  try {
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=de&name=" + encodeURIComponent(n));
+    const j = await r.json();
+    liste.textContent = "";
+    if (!j.results || !j.results.length) { liste.textContent = "Kein Ort gefunden."; return; }
+    j.results.forEach(o => {
+      const b = document.createElement("button");
+      b.textContent = o.name + (o.admin1 ? ", " + o.admin1 : "") + (o.country_code && o.country_code !== "DE" ? " (" + o.country_code + ")" : "");
+      b.addEventListener("click", () => {
+        WETTER_ORT = { lat: o.latitude, lon: o.longitude, name: o.name };
+        try { localStorage.setItem("kaminuhr-ort", JSON.stringify(WETTER_ORT)); } catch (e) {}
+        document.getElementById("ortDialog").hidden = true; wetterHolen();
+      });
+      liste.appendChild(b);
+    });
+  } catch (e) { liste.textContent = "Keine Verbindung zum Wetterdienst. In der Vorschau geht das nicht, in der App schon."; }
+}
+document.getElementById("ortSuchen").addEventListener("click", ortSuchen);
+document.getElementById("ortEingabe").addEventListener("keydown", e => { if (e.key === "Enter") ortSuchen(); });
+
+// ---- Jetzt laeuft (Spotify, Transistor ...) ----
+// Die App ruft jetztLaeuft({titel, kuenstler, app, spielt, bild}) auf; ohne Wiedergabe null.
+let musikAus = 0, jetztLaeuftIntern = false;
+function jetztLaeuft(d) {
+  // Meldungen anderer Apps ignorieren, solange das eingebaute Radio laeuft
+  if (jetztLaeuftIntern && radioSender) return;
+  jetztLaeuftAnzeigen(d);
+}
+function jetztLaeuftAnzeigen(d) {
+  const el = document.getElementById("musik");
+  clearTimeout(musikAus);
+  if (!d || (!d.titel && !d.kuenstler)) { el.hidden = true; document.body.classList.remove("musikAn"); return; }
+  document.body.classList.add("musikAn");
+  document.getElementById("mTitel").textContent = d.titel || d.app || "";
+  document.getElementById("mKuenstler").textContent = [d.kuenstler, d.album].filter(Boolean).join(" · ");
+  document.getElementById("mApp").textContent = d.app || "";
+  const b = document.getElementById("mBild"); if (d.bild) { b.src = d.bild; b.hidden = false; } else b.hidden = true;
+  document.getElementById("mPlayIcon").setAttribute("d", d.spielt ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M7 5v14l12-7z");
+  el.classList.toggle("pause", !d.spielt);
+  const lb = document.getElementById("mLaut");
+  if (d.lautMax) { lb.hidden = false; document.getElementById("mLautFill").style.width = Math.round(100 * d.laut / d.lautMax) + "%"; } else lb.hidden = true;
+  el.hidden = false;
+  // pausierte Musik nach 3 Minuten ausblenden
+  if (!d.spielt && !radioSender) musikAus = setTimeout(() => { el.hidden = true; document.body.classList.remove("musikAn"); }, 180000);
+}
+function musikBerechtigung(ok) { const b = document.getElementById("musikErlauben"); b.hidden = ok || !window.KaminApp; }
+document.getElementById("musikErlauben").addEventListener("click", () => window.KaminApp && KaminApp.berechtigung());
+[["mLeiser", "leiser"], ["mLauter", "lauter"], ["mZurueck", "zurueck"], ["mPlay", "playpause"], ["mWeiter", "weiter"]].forEach(([id, was]) => document.getElementById(id).addEventListener("click", e => { e.stopPropagation(); if (radioSender) radioSteuern(was); else if (window.KaminApp) KaminApp.steuern(was); else musikAttrappe(was); }));
+document.getElementById("musik").addEventListener("click", () => { if (radioSender) document.getElementById("radioKnopf").click(); else if (window.KaminApp) KaminApp.oeffnen(); });
+// Attrappe fuer die Vorschau
+function coverBild(f1, f2, txt) {
+  const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 160, 160); g.addColorStop(0, f1); g.addColorStop(1, f2); x.fillStyle = g; x.fillRect(0, 0, 160, 160);
+  x.fillStyle = "rgba(255,255,255,.9)"; x.font = "bold 34px system-ui, sans-serif"; x.textAlign = "center"; x.fillText(txt, 80, 95); return c.toDataURL("image/jpeg", 0.85);
+}
+const MUSIK_BEISPIELE = {
+  spotify: [{ titel: "Beispieltitel", kuenstler: "Beispielkünstler", album: "Beispielalbum", app: "Musik-App", bild: () => coverBild("#1db954", "#0a3d1f", "♪") },
+            { titel: "Zweiter Titel", kuenstler: "Beispielkünstler", album: "Beispielalbum", app: "Musik-App", bild: () => coverBild("#c0272d", "#3a0a10", "♫") }],
+  transistor: [{ titel: "Beispielsender", kuenstler: "Live", album: "", app: "Radio-App", bild: () => coverBild("#e8701a", "#5a2a08", "1") },
+               { titel: "Zweiter Sender", kuenstler: "Nachrichten", album: "", app: "Radio-App", bild: () => coverBild("#2f5f9e", "#0e1e3a", "2") }]
+};
+let attrappe = null, attrappeNr = 0, attrappeSpielt = true, attrappeLaut = 9;
+function musikAttrappe(was) {
+  if (!attrappe) return;
+  if (was === "playpause") attrappeSpielt = !attrappeSpielt;
+  if (was === "weiter" || was === "zurueck") attrappeNr = (attrappeNr + 1) % attrappe.length;
+  if (was === "lauter") attrappeLaut = Math.min(15, attrappeLaut + 1);
+  if (was === "leiser") attrappeLaut = Math.max(0, attrappeLaut - 1);
+  const d = Object.assign({}, attrappe[attrappeNr]); d.bild = d.bild(); d.spielt = attrappeSpielt; d.laut = attrappeLaut; d.lautMax = 15; jetztLaeuft(d);
+}
+
+// ---- Bildschirm sperren (nur in der App; Musik laeuft weiter) ----
+document.getElementById("sperrKnopf").hidden = !(window.KaminSystem && KaminSystem.sperren);
+document.getElementById("sperrKnopf").addEventListener("click", () => window.KaminSystem && KaminSystem.sperren());
+
+// ---- Eingebautes Radio (offizielle Live-Streams der Sender) ----
+const SENDER = [
+  { id: "antbb", name: "Antenne Brandenburg", info: "rbb · Brandenburg", url: "https://dispatcher.rndfnk.com/rbb/antennebrandenburg/live/mp3/mid", farbe: "#c0272d", kurz: "AB" },
+  { id: "rbb888", name: "rbb 88.8", info: "rbb · Berlin, viele Oldies", url: "https://dispatcher.rndfnk.com/rbb/rbb888/live/mp3/mid", farbe: "#d4380d", kurz: "88.8" },
+  { id: "schlager", name: "Schlager Radio", info: "Schlager rund um die Uhr", url: "https://stream.schlagerradio.de/b2-schlagerradio-national/mp3-192/", farbe: "#2f5f9e", kurz: "SR" },
+  { id: "paloma", name: "Radio Paloma", info: "Deutscher Schlager & Volksmusik", url: "https://stream.silvacast.com/RPLive/mp3-128/RadioPaloma_Homepage", farbe: "#8a2a6a", kurz: "RP" },
+  { id: "kult", name: "Paloma Kultschlager", info: "Schlager-Klassiker", url: "https://pool.radiopaloma.de/RP-Kultschlager.mp3", farbe: "#6a3a8a", kurz: "KS" },
+  { id: "mdr", name: "MDR Schlagerwelt", info: "Schlager und Volksmusik", url: "https://mdr-990701-0.sslcast.mdr.de/mdr/990701/0/mp3/high/stream.mp3", farbe: "#1f7a5a", kurz: "MDR" },
+  { id: "xmas", name: "Weihnachtsschlager", info: "Radio Paloma · nur in der Weihnachtszeit", url: "https://pool.radiopaloma.de/RP-XMAS.mp3", farbe: "#a3202a", kurz: "★", saison: 1 },
+  { id: "xmashits", name: "Weihnachts-Hits", info: "Antenne Bayern · nur in der Weihnachtszeit", url: "https://mp3channels.webradio.antenne.de/weihnachts-hits", farbe: "#1f5a3a", kurz: "★", saison: 1 }
+];
+function weihnachtszeit(d) { const m = d.getMonth(), t = d.getDate(); return (m === 10 && t >= 15) || m === 11 || (m === 0 && t <= 6); }
+function senderListe() { const wz = weihnachtszeit(jetzt()); return SENDER.filter(x => !x.saison || wz); }
+const radio = new Audio(); radio.preload = "none";
+let radioSender = null, radioLaut = 0.8, radioWiederholung = 0, nativSpielt = false;
+const NATIV = !!window.KaminRadio; // in der App spielt ein Hintergrunddienst (laeuft auch bei gesperrtem Bildschirm)
+const radioSpielt = () => NATIV ? nativSpielt : !radio.paused;
+function radioZustand(nr, spielt) {
+  const l = senderListe();
+  nativSpielt = !!spielt;
+  if (nr < 0 || !l[nr]) { if (radioSender) { radioSender = null; jetztLaeuftIntern = false; jetztLaeuft(null); senderMarkieren(); } return; }
+  radioSender = l[nr]; radioKarte(); senderMarkieren();
+}
+function radioKarte() {
+  if (!radioSender) return;
+  jetztLaeuftIntern = true;
+  let laut = Math.round(radioLaut * 15), lautMax = 15;
+  if (window.KaminSystem && KaminSystem.lautstaerke) { const v = KaminSystem.lautstaerke().split("/"); laut = +v[0]; lautMax = +v[1]; }
+  jetztLaeuftAnzeigen({ titel: radioSender.name, kuenstler: radioSender.info.replace(" · nur in der Weihnachtszeit", ""), app: "Radio · live", spielt: radioSpielt(), laut, lautMax, bild: senderBild(radioSender) });
+}
+function senderBild(x) {
+  const c = document.createElement("canvas"); c.width = c.height = 160; const g = c.getContext("2d");
+  g.fillStyle = x.farbe; g.fillRect(0, 0, 160, 160); g.fillStyle = "#fff"; g.font = "bold " + (x.kurz.length > 3 ? 40 : 52) + "px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(x.kurz, 80, 84);
+  return c.toDataURL("image/png");
+}
+function radioStarten(x) {
+  if (NATIV) {
+    const l = senderListe(); radioSender = x; nativSpielt = true;
+    KaminRadio.spielen(JSON.stringify(l), Math.max(0, l.findIndex(y => y.id === x.id)));
+    document.getElementById("radioWahl").hidden = true; radioKarte(); senderMarkieren(); return;
+  }
+  radioSender = x; radioWiederholung = 0;
+  radio.src = x.url; radio.volume = window.KaminSystem ? 1 : radioLaut;
+  radio.play().catch(() => {});
+  document.getElementById("radioWahl").hidden = true;
+  radioKarte(); senderMarkieren();
+}
+function radioStopp() { if (NATIV) { KaminRadio.steuern("stopp"); radioSender = null; jetztLaeuftIntern = false; jetztLaeuft(null); senderMarkieren(); return; } radio.pause(); radio.removeAttribute("src"); radio.load(); radioSender = null; jetztLaeuftIntern = false; jetztLaeuft(null); senderMarkieren(); }
+radio.addEventListener("playing", () => { radioWiederholung = 0; radioKarte(); });
+radio.addEventListener("pause", radioKarte);
+// Stream abgerissen: nach kurzer Pause neu verbinden
+["error", "stalled", "ended"].forEach(ev => radio.addEventListener(ev, () => {
+  if (!radioSender || radioWiederholung > 5) return;
+  radioWiederholung++; setTimeout(() => { if (radioSender) { radio.src = radioSender.url; radio.play().catch(() => {}); } }, 4000);
+}));
+setInterval(() => { if (radioSender && window.KaminSystem && !document.hidden) radioKarte(); }, 2000);
+function senderMarkieren() { document.querySelectorAll(".sender").forEach(b => b.classList.toggle("an", !!radioSender && b.dataset.id === radioSender.id)); }
+function radioSteuern(was) {
+  const l = senderListe(), i = radioSender ? l.findIndex(x => x.id === radioSender.id) : -1;
+  if (NATIV && (was === "playpause" || was === "weiter" || was === "zurueck")) { KaminRadio.steuern(was); return; }
+  if (was === "playpause") { if (radio.paused) radio.play().catch(() => {}); else radio.pause(); }
+  if (was === "weiter") radioStarten(l[(i + 1) % l.length]);
+  if (was === "zurueck") radioStarten(l[(i - 1 + l.length) % l.length]);
+  // In der App: echte System-Lautstaerke (Medien) aendern; im Browser: Lautstaerke des Players
+  if ((was === "lauter" || was === "leiser") && window.KaminSystem && KaminSystem.lautstaerkeAendern) { KaminSystem.lautstaerkeAendern(was === "lauter" ? 1 : -1); radioKarte(); return; }
+  if (was === "lauter") { radioLaut = Math.min(1, radioLaut + 1 / 15); radio.volume = radioLaut; radioKarte(); }
+  if (was === "leiser") { radioLaut = Math.max(0, radioLaut - 1 / 15); radio.volume = radioLaut; radioKarte(); }
+}
+document.getElementById("radioKnopf").addEventListener("click", () => {
+  const box = document.getElementById("radioSender"); box.textContent = "";
+  senderListe().forEach(x => {
+    const b = document.createElement("button"); b.className = "sender"; b.dataset.id = x.id;
+    b.innerHTML = `<span class="kreis" style="background:${x.farbe}"></span><span><span class="sName"></span><small></small></span>`;
+    b.querySelector(".kreis").textContent = x.kurz; b.querySelector(".sName").textContent = x.name; b.querySelector("small").textContent = x.info;
+    b.addEventListener("click", () => radioStarten(x)); box.appendChild(b);
+  });
+  if (radioSender) { const s = document.createElement("button"); s.className = "sender"; s.innerHTML = '<span class="kreis" style="background:#555">■</span><span>Radio ausschalten</span>'; s.addEventListener("click", () => { radioStopp(); document.getElementById("radioWahl").hidden = true; }); box.appendChild(s); }
+  senderMarkieren(); document.getElementById("radioWahl").hidden = false;
+});
+document.getElementById("radioZu").addEventListener("click", () => { document.getElementById("radioWahl").hidden = true; });
+// App im Hintergrund: Radio anhalten, damit nichts unbemerkt weiterlaeuft
+document.addEventListener("visibilitychange", () => { if (document.hidden && !HINTERGRUND && radioSender && !NATIV) radio.pause(); });
+// App neu geoeffnet: laufendes Radio wieder anzeigen
+if (NATIV) { const z = KaminRadio.zustand().split(","); setTimeout(() => radioZustand(+z[0], z[1] === "true"), 300); }
+
+// ---- Vorschau-Leiste (?vorschau=1) ----
+const BEISPIEL_DATUM = { januar: "2027-01-20", februar: "2027-02-12", maerz: "2027-03-10", april: "2027-04-20", mai_monat: "2027-05-22", juni: "2027-06-15",
+  juli: "2027-07-15", august: "2027-08-14", september: "2027-09-25", oktober: "2027-10-12", november: "2027-11-15",
+  advent: "2026-12-20", silvester: "2026-12-31", ostern: "2027-03-28", mai: "2027-05-01", himmelfahrt: "2027-05-06", pfingsten: "2027-05-16", einheit: "2027-10-03", halloween: "2027-10-31" };
+const VORSCHAU_NAMEN = { januar: "Januar", februar: "Februar", maerz: "März", april: "April", mai_monat: "Mai", juni: "Juni", juli: "Juli", august: "August", september: "September",
+  oktober: "Oktober", november: "November", advent: "Feiertag: Advent & Weihnachten", silvester: "Feiertag: Silvester & Neujahr", ostern: "Feiertag: Ostern", mai: "Feiertag: 1. Mai",
+  himmelfahrt: "Feiertag: Christi Himmelfahrt", pfingsten: "Feiertag: Pfingsten", einheit: "Feiertag: Tag der Dt. Einheit", halloween: "Feiertag: Reformationstag & Herbstfest" };
+function vorschauLeiste() {
+  if (!VORGABE.vorschau) return;
+  document.body.classList.add("vorschau");
+  const bar = document.createElement("div"); bar.id = "leiste";
+  const opt = (o, sel) => o.map(([v, t]) => `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
+  const sz = [["", "Heute (automatisch)"]].concat(Object.keys(BEISPIEL_DATUM).map(k => [k, VORSCHAU_NAMEN[k]]));
+  bar.innerHTML = `<button id="vAuf">Szene wählen</button><select id="vAusgabe">${opt([["heim", "Ausgabe: Seniorenheim"], ["zuhause", "Ausgabe: Zuhause"]], VORGABE.ausgabe)}</select><select id="vSzene">${opt(sz, VORGABE.anlass || "")}</select>` +
+    `<select id="vZeit">${opt([["", "Uhrzeit jetzt"], ["9", "Morgen"], ["13", "Mittag"], ["18", "Abend"], ["23", "Nacht"]], VORGABE.stunde == null ? "" : String(VORGABE.stunde))}</select>` +
+    `<select id="vWetter">${opt([["", "Wetter live"], ["klar", "Sonne"], ["wolkig", "Wolken"], ["bedeckt", "bedeckt"], ["nebel", "Nebel"], ["regen", "Regen"], ["schnee", "Schnee"], ["gewitter", "Gewitter"]], VORGABE.wetter || "")}</select>` +
+    `<select id="vMusik">${opt([["", "Musik aus"], ["spotify", "Musik-App spielt"], ["transistor", "Radio-App"]], "")}</select>` +
+    `<button id="vFlug">Vorbeiflug</button>`;
+  document.body.appendChild(bar);
+  bar.classList.add("zu");
+  document.getElementById("vAuf").addEventListener("click", () => { bar.classList.toggle("zu"); document.getElementById("vAuf").textContent = bar.classList.contains("zu") ? "Szene wählen" : "Schließen"; });
+  const neu = () => {
+    const a = document.getElementById("vSzene").value, z = document.getElementById("vZeit").value, w = document.getElementById("vWetter").value;
+    VORGABE.ausgabe = document.getElementById("vAusgabe").value;
+    VORGABE.anlass = a; VORGABE.datum = a ? BEISPIEL_DATUM[a] : null; VORGABE.stunde = z === "" ? null : +z; VORGABE.wetter = w || null;
+    wetterHolen(); uhr(); szenePruefen(jetzt(), true);
+  };
+  ["vAusgabe", "vSzene", "vZeit", "vWetter"].forEach(id => document.getElementById(id).addEventListener("change", neu));
+  document.getElementById("vMusik").addEventListener("change", e => { attrappe = MUSIK_BEISPIELE[e.target.value] || null; attrappeNr = 0; attrappeSpielt = true; if (attrappe) musikAttrappe(""); else jetztLaeuft(null); });
+  document.getElementById("vFlug").addEventListener("click", () => { flieger = null; fliegerNaechster = 0; fliegerErzwungen = true; raketen.push({ x: 0.5, y: 0.9, v: 0.016, ziel: 0.2, f: "#ffd84a" }); });
+}
+
+// ---- Start ----
+if (HINTERGRUND) document.body.classList.add("hintergrund");
+if (START) document.body.classList.add("start");
+// Launcher: Senderwahl braucht den ganzen Bildschirm
+if (START) { const mo = new MutationObserver(() => { const offen = !document.getElementById("radioWahl").hidden || !document.getElementById("ortDialog").hidden; window.KaminStart ? KaminStart.vollbild(offen) : parent.postMessage({ kaminVollbild: offen }, "*"); });
+  ["radioWahl", "ortDialog"].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ["hidden"] })); }
+// Vom Startbildschirm aufgerufen: Senderwahl, Ortswahl (Personal), alles schliessen (Home-Taste)
+function radioWaehlen() { document.getElementById("radioKnopf").click(); }
+function ortWaehlen() { const d = document.getElementById("ortDialog"); d.hidden = false; document.getElementById("ortEingabe").value = ""; document.getElementById("ortListe").textContent = "Aktuell: " + WETTER_ORT.name; }
+function allesZu() { ["radioWahl", "ortDialog"].forEach(id => document.getElementById(id).hidden = true); }
+vorschauLeiste();
+szenePruefen(jetzt(), true);
+uhr(); setInterval(uhr, 10000);
+wetterHolen(); setInterval(wetterHolen, 15 * 60000);
+if (q.has("radiowahl")) document.getElementById("radioKnopf").click();
+if (q.get("musik") && MUSIK_BEISPIELE[q.get("musik")]) { attrappe = MUSIK_BEISPIELE[q.get("musik")]; musikAttrappe(""); }
+</script>
+</body>
+</html>

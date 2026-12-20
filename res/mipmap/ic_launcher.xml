@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback fuer Android < 8 (z. B. Fire TV mit Fire OS 6) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_bg"/>
+    <item android:drawable="@drawable/ic_fg"/>
+</layer-list>
