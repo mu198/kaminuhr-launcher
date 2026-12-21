@@ -49,6 +49,9 @@
   body.radioSchmal:not(.musikAn) #radioWidget { flex-wrap: wrap; row-gap: 8px; }
   body.radioSchmal #radioWidget .rwText { flex: 1 1 calc(100% - 60px); }
   body.radioSchmal #radioWidget #rwWahl { flex: 1; }
+  body.start.radioSchmal #musik { flex-wrap: wrap; row-gap: 8px; }
+  body.start.radioSchmal #musik .mText { flex: 1 1 calc(100% - 11vh); min-width: 0; }
+  body.start.radioSchmal #musik .mTasten { width: 100%; justify-content: space-between; }
   #radioWidget .rwSymbol { width: 48px; height: 48px; border-radius: 12px; background: #c0601a; display: grid; place-items: center; flex: none; font-weight: 700; }
   #radioWidget .rwSymbol svg { width: 30px; height: 30px; fill: #fff; }
   #radioWidget .rwText { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -2175,6 +2178,8 @@ function jetztLaeuftAnzeigen(d) {
   if (d.lautMax) { lb.hidden = false; document.getElementById("mLautFill").style.width = Math.round(100 * d.laut / d.lautMax) + "%"; } else lb.hidden = true;
   el.hidden = false;
   // pausierte Musik nach 3 Minuten ausblenden
+  // Startbildschirm: angehalten -> gleich wieder die Radio-Steuerung zeigen (Play setzt den letzten Sender fort)
+  if (START && !d.spielt) { el.hidden = true; document.body.classList.remove("musikAn"); return; }
   if (!d.spielt && !radioSender) musikAus = setTimeout(() => { el.hidden = true; document.body.classList.remove("musikAn"); }, 180000);
 }
 function musikBerechtigung(ok) { const b = document.getElementById("musikErlauben"); b.hidden = ok || !window.KaminApp; }
