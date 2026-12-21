@@ -100,8 +100,6 @@ public class Start extends MainActivity {
         super.onCreate(b);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void vollbild(boolean an) { haupt.post(() -> vollbildSetzen(an)); }
-            /** Rechte Kante (CSS-px) von Radio-Steuerung bzw. Musik-Karte unten links: die Leiste setzt rechts daneben an. */
-            @JavascriptInterface public void radioRechts(float x) { haupt.post(() -> { radioRechts = x; leisteLegen(); }); }
             @JavascriptInterface public void update(String text, boolean neu) {
                 haupt.post(() -> { updateText = text; if (neu) updateDa = true; personalText(); if (einst != null && einst.getVisibility() == View.VISIBLE) einstellungenBauen(); });
             }
@@ -126,18 +124,17 @@ public class Start extends MainActivity {
         wurzel.addView(w, new FrameLayout.LayoutParams(-1, -1));
         // davor schwebend: Leiste mit den Apps, wie das Dock eines normalen Tablets
         kacheln = new LinearLayout(this);
-        kacheln.setOrientation(LinearLayout.HORIZONTAL);
+        kacheln.setOrientation(LinearLayout.VERTICAL);
         kacheln.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x99140C08); bg.setCornerRadius(dp(26)); bg.setStroke(Math.max(1, dp(1)), 0x30FFE2BF);
         kacheln.setBackground(bg);
-        kacheln.setPadding(dp(10), dp(8), dp(10), dp(6));
-        // links buendig, auf einer Linie mit Radio-Steuerung und Musik-Karte der Szene (dort left: 24px)
-        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        dp.bottomMargin = dp(18); dp.leftMargin = dp(24);
+        kacheln.setPadding(dp(6), dp(8), dp(6), dp(8));
+        // hochkant am rechten Rand, senkrecht mittig
+        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL);
+        dp.rightMargin = dp(18);
         unten = kacheln;
         wurzel.addView(kacheln, dp);
-        kacheln.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) haupt.post(this::leisteLegen); });
 
         personal = new TextView(this);
         personal.setTextColor(0x61FFE2BF);
@@ -145,14 +142,16 @@ public class Start extends MainActivity {
         personal.setPadding(dp(16), dp(10), dp(12), dp(6));
         personal.setOnClickListener(v -> personalOeffnen());
         personalText();
-        wurzel.addView(personal, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
+        // oben rechts, damit es der Leiste am rechten Rand nicht im Weg ist
+        wurzel.addView(personal, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
         return wurzel;
     }
 
     private void personalText() { if (personal != null) personal.setText(updateDa ? "Personal · Update" : "Personal"); }
 
     /** Ein App-Symbol in normaler Groesse mit Namen darunter (Leiste und Seite 2). */
-    private View appSymbol(String text, Drawable bild, View.OnClickListener klick) {
+    private View appSymbol(String text, Drawable bild, View.OnClickListener klick) { return appSymbol(text, bild, klick, 60); }
+    private View appSymbol(String text, Drawable bild, View.OnClickListener klick, int symbolDp) {
         LinearLayout k = new LinearLayout(this);
         k.setOrientation(LinearLayout.VERTICAL);
         k.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
@@ -165,7 +164,7 @@ public class Start extends MainActivity {
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(bild);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        k.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        k.addView(iv, new LinearLayout.LayoutParams(dp(symbolDp), dp(symbolDp)));
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextColor(0xFFFFF8EC);
@@ -179,24 +178,6 @@ public class Start extends MainActivity {
         k.setOnClickListener(klick);
         k.setContentDescription(text);
         return k;
-    }
-
-    /** Radio-Steuerung und App-Leiste nebeneinander auf einer Linie unten; passt es nicht, steht das Radio darueber. */
-    private float radioRechts = 0;
-    private String leisteLage = "";
-    private void leisteLegen() {
-        if (kacheln == null || web == null) return;
-        float dichte = getResources().getDisplayMetrics().density;
-        int breite = wurzel.getWidth(), w = kacheln.getWidth(), h = kacheln.getHeight();
-        if (breite == 0 || w == 0) return;
-        int links = radioRechts > 0 ? Math.round(radioRechts * dichte) + dp(14) : dp(24);
-        int platz = breite - (personal != null ? personal.getWidth() : 0) - dp(8);
-        boolean neben = links + w <= platz;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) kacheln.getLayoutParams();
-        int soll = neben ? links : dp(24);
-        if (lp.leftMargin != soll) { lp.leftMargin = soll; kacheln.setLayoutParams(lp); }
-        String lage = Math.round(h / dichte) + "," + neben;
-        if (!lage.equals(leisteLage)) { leisteLage = lage; web.evaluateJavascript("window.leisteLage&&leisteLage(" + Math.round(h / dichte) + "," + neben + ")", null); }
     }
 
     private void vollbildSetzen(boolean an) {
@@ -280,8 +261,13 @@ public class Start extends MainActivity {
         kacheln.removeAllViews();
         List<Eintrag> s1 = new ArrayList<>(), s2 = new ArrayList<>();
         for (Eintrag e : liste) { if (e.ort.equals("s1") && s1.size() < MAX1) s1.add(e); if (e.ort.equals("s2") || e.ort.equals("s3")) s2.add(e); }
-        for (Eintrag e : s1) kacheln.addView(appSymbol(e.name, symbol(e), v -> oeffnen(e)), new LinearLayout.LayoutParams(dp(88), -2));
-        if (!s2.isEmpty()) kacheln.addView(appSymbol("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(anzahl("s2") > 0 ? 2 : 3)), new LinearLayout.LayoutParams(dp(88), -2));
+        // Symbolgroesse so, dass alle Eintraege uebereinander auf den Bildschirm passen (hoechstens 60 dp)
+        int n = s1.size() + (s2.isEmpty() ? 0 : 1);
+        float dichte = getResources().getDisplayMetrics().density;
+        int hoehe = (int) (getResources().getDisplayMetrics().heightPixels / dichte) - 40 - 16;
+        int sym = Math.max(36, Math.min(60, n > 0 ? hoehe / n - 44 : 60));
+        for (Eintrag e : s1) kacheln.addView(appSymbol(e.name, symbol(e), v -> oeffnen(e), sym), new LinearLayout.LayoutParams(dp(96), -2));
+        if (!s2.isEmpty()) kacheln.addView(appSymbol("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(anzahl("s2") > 0 ? 2 : 3), sym), new LinearLayout.LayoutParams(dp(96), -2));
         kacheln.setVisibility(kacheln.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         if (seite2 != null) { wurzel.removeView(seite2); seite2 = null; }
     }
