@@ -427,7 +427,9 @@ public class Start extends MainActivity {
         l.addView(up);
 
         l.addView(ueberschrift("Apps für die Bewohner: Leiste " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + max2() + ", Seite 3 " + anzahl("s3") + " von " + max2() + ". Name frei wählbar."));
-        for (int i = 0; i < liste.size(); i++) l.addView(appZeile(i));
+        l.addView(text("Reihenfolge ändern: das Zeichen ≡ rechts festhalten und die App nach oben oder unten ziehen."));
+        zeilen.clear();
+        for (int i = 0; i < liste.size(); i++) { View z = appZeile(i); zeilen.add(z); l.addView(z); }
 
         l.addView(ueberschrift("Weiteres"));
         CheckBox auto = new CheckBox(this);
@@ -479,25 +481,73 @@ public class Start extends MainActivity {
             speichern(); einstellungenBauen();
         });
         z.addView(ort, new LinearLayout.LayoutParams(dp(170), -2));
-        Button hochB = knopf("▲", false), runter = knopf("▼", false);
-        hochB.setContentDescription("Nach vorn"); runter.setContentDescription("Nach hinten");
-        hochB.setOnClickListener(v -> tauschen(i, i - 1));
-        runter.setOnClickListener(v -> tauschen(i, i + 1));
-        z.addView(hochB, new LinearLayout.LayoutParams(dp(52), -2));
-        z.addView(runter, new LinearLayout.LayoutParams(dp(52), -2));
+        // Griff zum Verschieben: festhalten und nach oben oder unten ziehen
+        TextView griff = new TextView(this);
+        griff.setText("≡"); griff.setTextColor(CREME); griff.setTextSize(34); griff.setGravity(Gravity.CENTER);
+        griff.setContentDescription("Zum Verschieben festhalten und ziehen");
+        griff.setOnTouchListener((v, ev) -> ziehen(i, z, ev));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(56), dp(56)); gp.leftMargin = dp(8);
+        z.addView(griff, gp);
         return z;
+    }
+
+    // ---------- Verschieben per Hand ----------
+    private final List<View> zeilen = new ArrayList<>();
+    private float ziehStartY; private int ziehScroll;
+
+    private boolean ziehen(int i, View z, MotionEvent ev) {
+        if (!(einst instanceof ScrollView)) return false;
+        ScrollView sv = (ScrollView) einst;
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                ziehStartY = ev.getRawY(); ziehScroll = sv.getScrollY();
+                sv.requestDisallowInterceptTouchEvent(true);
+                z.setElevation(dp(10)); z.setScaleX(1.02f); z.setScaleY(1.02f); z.setAlpha(1f);
+                weckerEinst();
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                // am oberen/unteren Rand von selbst weiterrollen
+                int[] p = new int[2]; sv.getLocationOnScreen(p);
+                float y = ev.getRawY() - p[1], rand = dp(72);
+                if (y < rand) sv.scrollBy(0, -dp(14)); else if (y > sv.getHeight() - rand) sv.scrollBy(0, dp(14));
+                z.setTranslationY(ev.getRawY() - ziehStartY + sv.getScrollY() - ziehScroll);
+                int ziel = zielIndex(i, z), schritt = z.getHeight() + dp(6);
+                for (int j = 0; j < zeilen.size(); j++) {
+                    if (j == i) continue;
+                    float t = (ziel > i && j > i && j <= ziel) ? -schritt : (ziel < i && j >= ziel && j < i) ? schritt : 0;
+                    View w = zeilen.get(j);
+                    if (w.getTranslationY() != t) w.animate().translationY(t).setDuration(120).start();
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                int ziel = zielIndex(i, z);
+                sv.requestDisallowInterceptTouchEvent(false);
+                if (ziel != i && i < liste.size()) { Eintrag e = liste.remove(i); liste.add(ziel, e); speichern(); kachelnBauen(); }
+                int scroll = sv.getScrollY();
+                einstellungenBauen();
+                sv.post(() -> sv.scrollTo(0, scroll));
+                weckerEinst();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Neue Position der gezogenen Zeile: dort, wo ihre Mitte gerade steht. */
+    private int zielIndex(int i, View z) {
+        float mitte = z.getTop() + z.getHeight() / 2f + z.getTranslationY();
+        int ziel = i;
+        for (int j = i + 1; j < zeilen.size(); j++) { View w = zeilen.get(j); if (mitte > w.getTop() + w.getHeight() / 2f) ziel = j; }
+        for (int j = i - 1; j >= 0; j--) { View w = zeilen.get(j); if (mitte < w.getTop() + w.getHeight() / 2f) ziel = j; }
+        return ziel;
     }
 
     private String herkunft(Eintrag e) {
         if (e.k.equals(RADIO)) return "Kaminuhr-Radio (eingebaut)";
         ResolveInfo r = installiert.get(e.k);
         return r == null ? e.k : String.valueOf(r.loadLabel(getPackageManager()));
-    }
-
-    private void tauschen(int a, int b) {
-        if (b < 0 || b >= liste.size()) return;
-        Eintrag x = liste.get(a); liste.set(a, liste.get(b)); liste.set(b, x);
-        speichern(); einstellungenBauen();
     }
 
     private void pinAendern() {
