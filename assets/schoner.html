@@ -28,6 +28,10 @@
   .uhr .info { font-size: 2vh; opacity: 0.9; margin-top: 0.4vh; }
   .uhr .anlass { margin-top: .2vh; font-weight: 600; }
   .uhr .anlass:empty { display: none; }
+  .uhr .plan { font-size: 3.2vh; font-weight: 600; margin-top: .8vh; color: #ffd9a6; }
+  .uhr .plan:empty { display: none; }
+  /* Nachtmodus (Startbildschirm): Szene gedimmt, Bedienung bleibt erreichbar */
+  body.start.nacht::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.5); pointer-events: none; z-index: 4; }
   .temp { position: absolute; right: 3vw; top: 4vh; z-index: 3; text-align: right; color: #fff8ec; text-shadow: 0 2px 12px rgba(0,0,0,.55), 0 0 3px rgba(0,0,0,.4); }
   .temp .grad { font-size: 10vh; font-weight: 400; line-height: 1; }
   .temp .lage { font-size: 3vh; opacity: .95; }
@@ -174,7 +178,7 @@
 <div class="raum">
   <div class="fenster"><canvas id="schnee"></canvas></div>
   <div class="temp" id="temp"><div class="grad" id="grad"></div><div class="lage" id="lage"></div></div>
-  <div class="uhr"><div class="zeit" id="zeit">--:--</div><div class="tageszeit" id="tageszeit"></div><div class="datum" id="datum"></div><div class="datum anlass" id="anlass"></div><div class="info" id="wetter"></div><div class="info k100" id="regel"></div><div class="info k100" id="k100"></div></div>
+  <div class="uhr"><div class="zeit" id="zeit">--:--</div><div class="tageszeit" id="tageszeit"></div><div class="datum" id="datum"></div><div class="datum anlass" id="anlass"></div><div class="plan" id="plan"></div><div class="info" id="wetter"></div><div class="info k100" id="regel"></div><div class="info k100" id="k100"></div></div>
   <div class="boden-glanz"></div>
 
   <svg class="baum" viewBox="0 0 400 760" preserveAspectRatio="xMidYMax meet" id="baum">
@@ -2260,6 +2264,21 @@ function radioAnKamin() {
   if (frei >= 270) { st.setProperty("--kaminL", rand + "px"); st.setProperty("--kaminW", frei + "px"); }
   else { st.setProperty("--kaminL", Math.round(r.left) + "px"); st.setProperty("--kaminW", Math.round(r.width) + "px"); }
 }
+// Startbildschirm-Extras: Tagesplan unter der Uhr und Nachtmodus (Einstellungen in der App unter „Personal“)
+function planZeigen(text) {
+  const el = document.getElementById("plan"); if (!el) return;
+  const jetzt = new Date(), min = jetzt.getHours() * 60 + jetzt.getMinutes();
+  const t = String(text || "").split(/\n/).map(z => z.trim().match(/^(\d{1,2})[:.](\d{2})\s*(?:Uhr)?\s*[-–:]?\s*(.+)$/)).filter(Boolean)
+    .map(m => ({ m: +m[1] * 60 + +m[2], zeit: m[1].padStart(2, "0") + ":" + m[2], was: m[3] })).sort((a, b) => a.m - b.m);
+  const laufend = t.filter(x => x.m <= min && min < x.m + 30).pop();
+  const naechster = t.find(x => x.m > min);
+  el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? "Um " + naechster.zeit + " Uhr: " + naechster.was : "";
+}
+function startExtras() {
+  if (!START || !window.KaminStart || !KaminStart.tagesplan) return;
+  try { planZeigen(KaminStart.tagesplan()); document.body.classList.toggle("nacht", !!KaminStart.nacht()); } catch (e) {}
+}
+if (START) { startExtras(); setInterval(startExtras, 30000); }
 if (START) { window.addEventListener("resize", radioAnKamin); if (window.ResizeObserver) new ResizeObserver(radioAnKamin).observe(document.querySelector(".kamin")); }
 // Radio-Steuerung auf dem Startbildschirm: zuletzt gehoerter Sender, Einschalten, Senderwahl
 function letzterSender() { let id = null; try { id = localStorage.getItem("kaminuhr-radio-letzt"); } catch (e) {} const l = senderListe(); return l.find(x => x.id === id) || l[0]; }

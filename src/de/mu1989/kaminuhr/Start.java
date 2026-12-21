@@ -100,6 +100,9 @@ public class Start extends MainActivity {
         super.onCreate(b);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void vollbild(boolean an) { haupt.post(() -> vollbildSetzen(an)); }
+            /** Tagesplan des Heims (Zeilen „12:00 Mittagessen“), leer wenn ausgeschaltet. */
+            @JavascriptInterface public String tagesplan() { return prefs.getBoolean("plan", false) ? prefs.getString("planText", "") : ""; }
+            @JavascriptInterface public boolean nacht() { return istNacht(); }
             @JavascriptInterface public void update(String text, boolean neu) {
                 haupt.post(() -> { updateText = text; if (neu) updateDa = true; personalText(); if (einst != null && einst.getVisibility() == View.VISIBLE) einstellungenBauen(); });
             }
@@ -110,6 +113,8 @@ public class Start extends MainActivity {
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(paketeAenderung, f, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(paketeAenderung, f);
         abgleichen();
         kachelnBauen();
+        fotos = new Fotoschau(this, wurzel);
+        haupt.post(ticker);
     }
 
     // ---------- Aufbau ----------
@@ -179,6 +184,52 @@ public class Start extends MainActivity {
         k.setContentDescription(text);
         return k;
     }
+
+    // ---------- Extras (alle unter „Personal“ abschaltbar, anfangs aus) ----------
+    private Fotoschau fotos;
+    private boolean vorne, warNacht;
+
+    /** Nachtmodus: zwischen nachtVon und nachtBis Uhr. */
+    private boolean istNacht() {
+        if (prefs == null || !prefs.getBoolean("nacht", false)) return false;
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        int von = prefs.getInt("nachtVon", 21), bis = prefs.getInt("nachtBis", 7);
+        return von > bis ? (h >= von || h < bis) : (h >= von && h < bis);
+    }
+
+    /** Einmal pro Minute: Nachtmodus umschalten, Fotos ab und zu neu laden. */
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            boolean n = istNacht();
+            if (n != warNacht) {
+                warNacht = n;
+                if (n) {
+                    // abends leiser: Lautstaerke hoechstens auf den Nachtwert senken, nie anheben
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                    int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                    int ziel = Math.round(max * prefs.getInt("nachtLaut", 30) / 100f);
+                    if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > ziel) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, ziel, 0);
+                }
+                if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null);
+            }
+            if (kacheln != null) kacheln.setAlpha(n ? .6f : 1f);
+            if (fotos != null && prefs.getBoolean("fotos", false)) fotos.auffrischen(prefs.getString("fotoLink", ""), null);
+            haupt.postDelayed(this, 60000);
+        }
+    };
+
+    /** Fotoschau starten, wenn so lange niemand den Bildschirm beruehrt hat. */
+    private final Runnable fotoStart = () -> {
+        if (fotos == null || !vorne || !prefs.getBoolean("fotos", false)) return;
+        if (offen(seite2) || offen(einst) || offen(pin)) { fotoWecker(); return; }
+        fotos.zeigen();
+    };
+    private void fotoWecker() {
+        haupt.removeCallbacks(fotoStart);
+        if (prefs.getBoolean("fotos", false)) haupt.postDelayed(fotoStart, prefs.getInt("fotoMin", 5) * 60000L);
+    }
+
+    @Override protected void onPause() { vorne = false; haupt.removeCallbacks(fotoStart); if (fotos != null) fotos.beenden(); super.onPause(); }
 
     private void vollbildSetzen(boolean an) {
         unten.setVisibility(an ? View.GONE : View.VISIBLE);
@@ -438,6 +489,8 @@ public class Start extends MainActivity {
         auto.setChecked(prefs.getBoolean("auto", true));
         auto.setOnCheckedChangeListener((b, an) -> prefs.edit().putBoolean("auto", an).apply());
         l.addView(auto);
+        extrasEinstellungen(l);
+        l.addView(ueberschrift("Sonstiges"));
         l.addView(aktion("Ort für das Wetter", () -> { zeige(einst, false); kachelnBauen(); web.evaluateJavascript("try{ortWaehlen()}catch(e){}", null); }));
         l.addView(aktion("Musik-Anzeige erlauben (Zugriff auf Benachrichtigungen)", () -> starte(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
         if (!tabletGesperrt()) l.addView(aktion("PIN ändern (gilt nur, solange das Tablet keine eigene Bildschirmsperre hat)", this::pinAendern));
@@ -445,6 +498,101 @@ public class Start extends MainActivity {
         l.addView(aktion("Android-Einstellungen", () -> starte(new Intent(Settings.ACTION_SETTINGS))));
         l.addView(aktion("Anderen Startbildschirm wählen", () -> starte(new Intent(Settings.ACTION_HOME_SETTINGS))));
         l.addView(text("Schließt sich nach 2 Minuten ohne Eingabe von selbst."));
+    }
+
+    private CheckBox schalter(String text, String key) {
+        CheckBox c = new CheckBox(this);
+        c.setText(text); c.setTextColor(CREME); c.setTextSize(18);
+        c.setChecked(prefs.getBoolean(key, false));
+        return c;
+    }
+
+    private EditText feld(String wert, String hinweis, boolean mehrzeilig) {
+        EditText e = new EditText(this);
+        e.setText(wert); e.setHint(hinweis); e.setHintTextColor(0x80FFE9CC); e.setTextColor(0xFFFFF3E2); e.setTextSize(17);
+        if (mehrzeilig) { e.setMinLines(3); e.setGravity(Gravity.TOP | Gravity.START); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE); }
+        else { e.setSingleLine(true); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI); }
+        return e;
+    }
+
+    /** Knopf, der durch feste Werte weiterschaltet (z. B. 19, 20, 21 … Uhr). */
+    private Button wahl(String vor, String nach, String key, int[] werte, int standard, Runnable danach) {
+        Button b = knopf("", false);
+        Runnable beschriften = () -> b.setText(vor + prefs.getInt(key, standard) + nach);
+        beschriften.run();
+        b.setOnClickListener(v -> {
+            int jetzt = prefs.getInt(key, standard), i = 0;
+            while (i < werte.length && werte[i] != jetzt) i++;
+            prefs.edit().putInt(key, werte[(i + 1) % werte.length]).apply();
+            beschriften.run(); if (danach != null) danach.run();
+        });
+        return b;
+    }
+
+    private void extrasEinstellungen(LinearLayout l) {
+        l.addView(ueberschrift("Extras (jedes einzeln abschaltbar)"));
+
+        // Familien-Fotoschau
+        CheckBox fs = schalter("Fotoschau, wenn niemand den Bildschirm benutzt", "fotos");
+        l.addView(fs);
+        LinearLayout fb = new LinearLayout(this); fb.setOrientation(LinearLayout.VERTICAL); fb.setPadding(dp(32), 0, 0, dp(8));
+        fb.addView(text("Fotos kommen aus einem Nextcloud-Ordner, den Angehörige befüllen. Dafür im Ordner „Teilen“ > „Link teilen“ wählen (ohne Passwort) und den Link hier eintragen. Eine Berührung beendet die Fotoschau."));
+        EditText link = feld(prefs.getString("fotoLink", ""), "https://cloud.beispiel.de/s/AbC123", false);
+        link.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+            public void onTextChanged(CharSequence a, int b, int c, int d) { }
+            public void afterTextChanged(Editable e) { prefs.edit().putString("fotoLink", e.toString().trim()).apply(); weckerEinst(); }
+        });
+        fb.addView(link);
+        TextView fstatus = text(fotos == null || fotos.anzahl() == 0 ? "Noch keine Fotos geladen." : fotos.anzahl() + " Fotos bereit.");
+        LinearLayout fz = new LinearLayout(this); fz.setGravity(Gravity.CENTER_VERTICAL);
+        Button laden = knopf("Fotos jetzt laden", false);
+        laden.setOnClickListener(v -> { fstatus.setText("Lädt …"); fotos.holen(prefs.getString("fotoLink", ""), t -> fstatus.setText(t)); });
+        fz.addView(laden);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, -2); wp.leftMargin = dp(12);
+        fz.addView(wahl("Startet nach ", " Minuten", "fotoMin", new int[] { 2, 5, 10, 15, 30 }, 5, this::fotoWecker), wp);
+        Button probe = knopf("Jetzt zeigen", false);
+        probe.setOnClickListener(v -> { if (fotos.anzahl() == 0) { fstatus.setText("Erst Fotos laden."); return; } zeige(einst, false); kachelnBauen(); fotos.zeigen(); });
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.leftMargin = dp(12);
+        fz.addView(probe, pp);
+        fb.addView(fz);
+        fb.addView(fstatus);
+        fb.setVisibility(fs.isChecked() ? View.VISIBLE : View.GONE);
+        l.addView(fb);
+        fs.setOnCheckedChangeListener((b, an) -> {
+            prefs.edit().putBoolean("fotos", an).apply(); fb.setVisibility(an ? View.VISIBLE : View.GONE); fotoWecker();
+            if (an && fotos.anzahl() == 0 && !prefs.getString("fotoLink", "").isEmpty()) { fstatus.setText("Lädt …"); fotos.holen(prefs.getString("fotoLink", ""), t -> fstatus.setText(t)); }
+        });
+
+        // Tagesplan
+        CheckBox tp = schalter("Tagesplan unter der Uhr (zeigt den nächsten Termin)", "plan");
+        l.addView(tp);
+        LinearLayout tb = new LinearLayout(this); tb.setOrientation(LinearLayout.VERTICAL); tb.setPadding(dp(32), 0, 0, dp(8));
+        tb.addView(text("Eine Zeile je Termin, zum Beispiel „12:00 Mittagessen“. Gilt jeden Tag."));
+        EditText plan = feld(prefs.getString("planText", ""), "08:00 Frühstück\n12:00 Mittagessen\n15:00 Kaffee und Kuchen\n16:00 Singkreis", true);
+        plan.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+            public void onTextChanged(CharSequence a, int b, int c, int d) { }
+            public void afterTextChanged(Editable e) { prefs.edit().putString("planText", e.toString()).apply(); weckerEinst(); if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null); }
+        });
+        tb.addView(plan);
+        tb.setVisibility(tp.isChecked() ? View.VISIBLE : View.GONE);
+        l.addView(tb);
+        tp.setOnCheckedChangeListener((b, an) -> { prefs.edit().putBoolean("plan", an).apply(); tb.setVisibility(an ? View.VISIBLE : View.GONE); if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null); });
+
+        // Nachtmodus
+        CheckBox nm = schalter("Nachtmodus: abends gedimmt und leiser", "nacht");
+        l.addView(nm);
+        LinearLayout nb = new LinearLayout(this); nb.setGravity(Gravity.CENTER_VERTICAL); nb.setPadding(dp(32), 0, 0, dp(8));
+        Runnable neu = () -> { warNacht = !istNacht(); haupt.removeCallbacks(ticker); haupt.post(ticker); };
+        nb.addView(wahl("Von ", " Uhr", "nachtVon", new int[] { 18, 19, 20, 21, 22, 23 }, 21, neu));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.leftMargin = dp(12);
+        nb.addView(wahl("bis ", " Uhr", "nachtBis", new int[] { 5, 6, 7, 8, 9 }, 7, neu), np);
+        LinearLayout.LayoutParams np2 = new LinearLayout.LayoutParams(-2, -2); np2.leftMargin = dp(12);
+        nb.addView(wahl("Lautstärke höchstens ", " %", "nachtLaut", new int[] { 10, 20, 30, 40, 50 }, 30, null), np2);
+        nb.setVisibility(nm.isChecked() ? View.VISIBLE : View.GONE);
+        l.addView(nb);
+        nm.setOnCheckedChangeListener((b, an) -> { prefs.edit().putBoolean("nacht", an).apply(); nb.setVisibility(an ? View.VISIBLE : View.GONE); neu.run(); });
     }
 
     private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
@@ -622,6 +770,9 @@ public class Start extends MainActivity {
 
     // ---------- Systemtasten ----------
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        fotoWecker();
+        // eine Beruehrung beendet die Fotoschau und loest sonst nichts aus
+        if (fotos != null && fotos.laeuft()) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) fotos.beenden(); return true; }
         if (offen(seite2)) { haupt.removeCallbacks(seite2Zu); haupt.postDelayed(seite2Zu, SEITE2_ZU); }
         if (offen(einst)) weckerEinst();
         return super.dispatchTouchEvent(e);
@@ -638,7 +789,7 @@ public class Start extends MainActivity {
         if (web != null) web.evaluateJavascript("try{allesZu()}catch(e){}", null);
     }
 
-    @Override protected void onResume() { super.onResume(); abgleichen(); if (!offen(einst)) kachelnBauen(); }
+    @Override protected void onResume() { super.onResume(); vorne = true; abgleichen(); if (!offen(einst)) kachelnBauen(); fotoWecker(); }
 
     @Override protected void onDestroy() { try { unregisterReceiver(paketeAenderung); } catch (Exception e) { } haupt.removeCallbacksAndMessages(null); super.onDestroy(); }
 
