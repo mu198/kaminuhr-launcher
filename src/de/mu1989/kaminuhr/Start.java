@@ -56,7 +56,7 @@ import java.util.Map;
  *  Bewusst ruhig: keine Toene, kein Blinken, keine ploetzlichen Fenster fuer die Bewohner. */
 public class Start extends MainActivity {
     static final String RADIO = "kaminuhr:radio";
-    static final int MAX1 = 5;
+    static final int MAX1 = 6;
     /** Platz je Seite 2 und 3: so viele Apps, wie auf den Bildschirm passen (mindestens 12, hoechstens 36). */
     private int max2() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
@@ -280,8 +280,8 @@ public class Start extends MainActivity {
         kacheln.removeAllViews();
         List<Eintrag> s1 = new ArrayList<>(), s2 = new ArrayList<>();
         for (Eintrag e : liste) { if (e.ort.equals("s1") && s1.size() < MAX1) s1.add(e); if (e.ort.equals("s2") || e.ort.equals("s3")) s2.add(e); }
-        for (Eintrag e : s1) kacheln.addView(appSymbol(e.name, symbol(e), v -> oeffnen(e)), new LinearLayout.LayoutParams(dp(92), -2));
-        if (!s2.isEmpty()) kacheln.addView(appSymbol("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(anzahl("s2") > 0 ? 2 : 3)), new LinearLayout.LayoutParams(dp(92), -2));
+        for (Eintrag e : s1) kacheln.addView(appSymbol(e.name, symbol(e), v -> oeffnen(e)), new LinearLayout.LayoutParams(dp(88), -2));
+        if (!s2.isEmpty()) kacheln.addView(appSymbol("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(anzahl("s2") > 0 ? 2 : 3)), new LinearLayout.LayoutParams(dp(88), -2));
         kacheln.setVisibility(kacheln.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         if (seite2 != null) { wurzel.removeView(seite2); seite2 = null; }
     }
