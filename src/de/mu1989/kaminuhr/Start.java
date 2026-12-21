@@ -297,6 +297,11 @@ public class Start extends MainActivity {
         LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(-2, -2); zp.leftMargin = dp(16); zp.rightMargin = dp(16);
         unten2.addView(z, zp);
         if (nr == 2 && anzahl("s3") > 0) { Button b = knopf("Seite 3 ›", false); b.setOnClickListener(v -> seite2Zeigen(3)); unten2.addView(b); }
+        // gut sichtbarer Zugang fuer das Personal (fragt die PIN ab)
+        Button pers = knopf(updateDa ? "Personal · Update" : "Personal", false);
+        pers.setOnClickListener(v -> { zeige(seite2, false); personalOeffnen(); });
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.leftMargin = dp(40);
+        unten2.addView(pers, pp);
         l.addView(unten2, new LinearLayout.LayoutParams(-1, -2));
         seite2 = l;
         wurzel.addView(l, new FrameLayout.LayoutParams(-1, -1));
