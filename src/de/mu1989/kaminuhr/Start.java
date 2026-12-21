@@ -123,8 +123,9 @@ public class Start extends MainActivity {
         bg.setColor(0x99140C08); bg.setCornerRadius(dp(26)); bg.setStroke(Math.max(1, dp(1)), 0x30FFE2BF);
         kacheln.setBackground(bg);
         kacheln.setPadding(dp(10), dp(8), dp(10), dp(6));
-        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        dp.bottomMargin = dp(18);
+        // links buendig, auf einer Linie mit Radio-Steuerung und Musik-Karte der Szene (dort left: 24px)
+        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        dp.bottomMargin = dp(18); dp.leftMargin = dp(24);
         unten = kacheln;
         wurzel.addView(kacheln, dp);
 

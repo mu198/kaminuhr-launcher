@@ -43,7 +43,7 @@
   /* Startbildschirm: Szene ueber den ganzen Bildschirm, unten schwebt die App-Leiste. Musik-Karte sitzt darueber */
   /* Radio-Steuerung auf dem Startbildschirm, solange keine Musik-Karte zu sehen ist */
   #radioWidget { display: none; }
-  body.start:not(.musikAn) #radioWidget { display: flex; position: fixed; left: max(2vw, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); z-index: 5;
+  body.start:not(.musikAn) #radioWidget { display: flex; position: fixed; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); z-index: 5;
     align-items: center; gap: 14px; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.18); border-radius: 16px; padding: 10px 12px; color: #fff3e2; font: 16px system-ui, sans-serif; max-width: 92vw; }
   #radioWidget .rwSymbol { width: 52px; height: 52px; border-radius: 12px; background: #c0601a; display: grid; place-items: center; flex: none; font-weight: 700; }
   #radioWidget .rwSymbol svg { width: 30px; height: 30px; fill: #fff; }
@@ -52,7 +52,7 @@
   #radioWidget .rwText span { font-size: 14px; opacity: .75; }
   #radioWidget button { flex: none; min-width: 52px; height: 52px; border-radius: 26px; border: 0; background: rgba(255,226,191,.16); color: #fff3e2; font: 600 16px system-ui, sans-serif; padding: 0 16px; cursor: pointer; display: grid; place-items: center; }
   #radioWidget button svg { width: 26px; height: 26px; fill: #fff3e2; }
-  body.start #musik, body.start.musikAn #musik { left: max(2vw, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); }
+  body.start #musik, body.start.musikAn #musik { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); }
   body.hintergrund .uhr, body.hintergrund .temp, body.hintergrund #musik, body.hintergrund #musikErlauben, body.hintergrund #ortDialog { display: none !important; }
   #ortHintergrund[hidden], #ortUpdate[hidden], #updateHinweis[hidden] { display: none; }
   #sperrKnopf { position: fixed; right: max(2vw, env(safe-area-inset-right, 0px)); bottom: max(3vh, env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 1vh;
@@ -361,7 +361,9 @@
 <button id="radioKnopf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H8.3l8.26-3.34L15.88 1 3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></svg>Radio</button>
 <div id="radioWidget" aria-label="Radio">
   <span class="rwSymbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H8.3l8.26-3.34L15.88 1 3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></svg></span>
-  <span class="rwText"><b id="rwSender">Radio</b><span>Radio ist aus</span></span>
+  <span class="rwText"><b id="rwSender">Radio</b><span id="rwInfo">Radio ist aus</span></span>
+  <button id="rwLeiser" aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm11 2h7v2h-7z"/></svg></button>
+  <button id="rwLauter" aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13 2V8h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></button>
   <button id="rwPlay" aria-label="Radio einschalten"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
   <button id="rwWahl">Sender</button>
 </div>
@@ -2238,7 +2240,12 @@ function senderBild(x) {
 }
 // Radio-Steuerung auf dem Startbildschirm: zuletzt gehoerter Sender, Einschalten, Senderwahl
 function letzterSender() { let id = null; try { id = localStorage.getItem("kaminuhr-radio-letzt"); } catch (e) {} const l = senderListe(); return l.find(x => x.id === id) || l[0]; }
-function radioWidgetZeigen() { const x = letzterSender(); document.getElementById("rwSender").textContent = x ? x.name : "Radio"; }
+function radioWidgetZeigen() {
+  const x = letzterSender(); document.getElementById("rwSender").textContent = x ? x.name : "Radio";
+  let laut = ""; try { if (window.KaminSystem && KaminSystem.lautstaerke) { const [v, m] = KaminSystem.lautstaerke().split("/").map(Number); if (m) laut = " · Lautstärke " + Math.round(v * 100 / m) + " %"; } } catch (e) {}
+  document.getElementById("rwInfo").textContent = "Radio ist aus" + laut;
+}
+[["rwLeiser", "leiser"], ["rwLauter", "lauter"]].forEach(([id, was]) => document.getElementById(id).addEventListener("click", () => { radioSteuern(was); radioWidgetZeigen(); }));
 document.getElementById("rwPlay").addEventListener("click", () => { const x = letzterSender(); if (x) radioStarten(x); });
 document.getElementById("rwWahl").addEventListener("click", () => document.getElementById("radioKnopf").click());
 function radioStarten(x) {
