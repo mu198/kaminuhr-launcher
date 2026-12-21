@@ -56,7 +56,14 @@ import java.util.Map;
  *  Bewusst ruhig: keine Toene, kein Blinken, keine ploetzlichen Fenster fuer die Bewohner. */
 public class Start extends MainActivity {
     static final String RADIO = "kaminuhr:radio";
-    static final int MAX1 = 5, MAX2 = 12; // MAX2: je Seite 2 und Seite 3
+    static final int MAX1 = 5;
+    /** Platz je Seite 2 und 3: so viele Apps, wie auf den Bildschirm passen (mindestens 12, hoechstens 36). */
+    private int max2() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int spalten = Math.max(3, Math.min(8, m.widthPixels / dp(150)));
+        int zeilen = Math.max(1, (m.heightPixels - dp(230)) / (dp(118) + dp(12)));
+        return Math.max(12, Math.min(36, spalten * zeilen));
+    }
     static final long SEITE2_ZU = 5 * 60000L, EINST_ZU = 2 * 60000L;
     static final int HOLZ = 0xFF1B110B, CREME = 0xFFFFE9CC, RAND = 0x38FFE2BF;
 
@@ -242,7 +249,7 @@ public class Start extends MainActivity {
             if (bekannt) continue;
             ApplicationInfo ai = m.getValue().activityInfo.applicationInfo;
             boolean system = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;
-            String ort = !auto || system ? "aus" : anzahl("s2") < MAX2 ? "s2" : anzahl("s3") < MAX2 ? "s3" : "aus";
+            String ort = !auto || system ? "aus" : anzahl("s2") < max2() ? "s2" : anzahl("s3") < max2() ? "s3" : "aus";
             liste.add(new Eintrag(m.getKey(), String.valueOf(m.getValue().loadLabel(pm)), ort));
         }
         speichern();
@@ -293,9 +300,9 @@ public class Start extends MainActivity {
         l.addView(titel(anzahl("s3") > 0 ? "Weitere Apps · Seite " + nr : "Weitere Apps"), new LinearLayout.LayoutParams(-1, -2));
         Raster g = new Raster(this);
         int breite = getResources().getDisplayMetrics().widthPixels;
-        g.spalten = Math.max(3, Math.min(6, breite / dp(150))); g.abstand = dp(12); g.zelle = dp(118);
+        g.spalten = Math.max(3, Math.min(8, breite / dp(150))); g.abstand = dp(12); g.zelle = dp(118);
         g.setPadding(0, dp(24), 0, dp(24));
-        for (Eintrag e : liste) if (e.ort.equals(ort) && g.getChildCount() < MAX2) g.addView(appSymbol(e.name, symbol(e), v -> { zeige(seite2, false); oeffnen(e); }));
+        for (Eintrag e : liste) if (e.ort.equals(ort) && g.getChildCount() < max2()) g.addView(appSymbol(e.name, symbol(e), v -> { zeige(seite2, false); oeffnen(e); }));
         l.addView(g, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout unten2 = new LinearLayout(this); unten2.setGravity(Gravity.CENTER);
         if (nr == 3 && anzahl("s2") > 0) { Button b = knopf("‹ Seite 2", false); b.setOnClickListener(v -> seite2Zeigen(2)); unten2.addView(b); }
@@ -428,7 +435,7 @@ public class Start extends MainActivity {
         }
         l.addView(up);
 
-        l.addView(ueberschrift("Apps für die Bewohner: Leiste " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + MAX2 + ", Seite 3 " + anzahl("s3") + " von " + MAX2 + ". Name frei wählbar."));
+        l.addView(ueberschrift("Apps für die Bewohner: Leiste " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + max2() + ", Seite 3 " + anzahl("s3") + " von " + max2() + ". Name frei wählbar."));
         for (int i = 0; i < liste.size(); i++) l.addView(appZeile(i));
 
         l.addView(ueberschrift("Weiteres"));
@@ -475,7 +482,7 @@ public class Start extends MainActivity {
             for (int s = 1; s <= 4; s++) {
                 String n = folge[(p + s) % 4];
                 if (n.equals("s1") && anzahl("s1") >= MAX1) continue;
-                if ((n.equals("s2") || n.equals("s3")) && anzahl(n) >= MAX2) continue;
+                if ((n.equals("s2") || n.equals("s3")) && anzahl(n) >= max2()) continue;
                 e.ort = n; break;
             }
             speichern(); einstellungenBauen();
