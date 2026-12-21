@@ -43,16 +43,18 @@
   /* Startbildschirm: Szene ueber den ganzen Bildschirm, unten schwebt die App-Leiste. Musik-Karte sitzt darueber */
   /* Radio-Steuerung auf dem Startbildschirm, solange keine Musik-Karte zu sehen ist */
   #radioWidget { display: none; }
-  body.start:not(.musikAn) #radioWidget { display: flex; position: fixed; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); z-index: 5;
-    align-items: center; gap: 14px; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.18); border-radius: 16px; padding: 10px 12px; color: #fff3e2; font: 16px system-ui, sans-serif; max-width: 92vw; }
-  #radioWidget .rwSymbol { width: 52px; height: 52px; border-radius: 12px; background: #c0601a; display: grid; place-items: center; flex: none; font-weight: 700; }
+  /* unten links auf einer Linie mit der App-Leiste (die setzt rechts daneben an); --leisteH kommt von der App */
+  body.start:not(.musikAn) #radioWidget { display: flex; position: fixed; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 5; box-sizing: border-box; min-height: var(--leisteH, 96px);
+    align-items: center; gap: 10px; background: rgba(16,10,6,.62); border: 1px solid rgba(255,226,191,.18); border-radius: 26px; padding: 8px 14px; color: #fff3e2; font: 16px system-ui, sans-serif; max-width: 92vw; }
+  body.start.gestapelt #radioWidget, body.start.gestapelt #musik { bottom: calc(18px + 14px + var(--leisteH, 96px) + env(safe-area-inset-bottom, 0px)) !important; }
+  #radioWidget .rwSymbol { width: 48px; height: 48px; border-radius: 12px; background: #c0601a; display: grid; place-items: center; flex: none; font-weight: 700; }
   #radioWidget .rwSymbol svg { width: 30px; height: 30px; fill: #fff; }
-  #radioWidget .rwText { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  #radioWidget .rwText { min-width: 0; max-width: 190px; display: flex; flex-direction: column; gap: 2px; }
   #radioWidget .rwText b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #radioWidget .rwText span { font-size: 14px; opacity: .75; }
-  #radioWidget button { flex: none; min-width: 52px; height: 52px; border-radius: 26px; border: 0; background: rgba(255,226,191,.16); color: #fff3e2; font: 600 16px system-ui, sans-serif; padding: 0 16px; cursor: pointer; display: grid; place-items: center; }
+  #radioWidget button { flex: none; min-width: 48px; height: 48px; border-radius: 24px; border: 0; background: rgba(255,226,191,.16); color: #fff3e2; font: 600 16px system-ui, sans-serif; padding: 0 14px; cursor: pointer; display: grid; place-items: center; }
   #radioWidget button svg { width: 26px; height: 26px; fill: #fff3e2; }
-  body.start #musik, body.start.musikAn #musik { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(max(3vh, env(safe-area-inset-bottom, 0px)) + 150px); }
+  body.start #musik, body.start.musikAn #musik { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; min-height: var(--leisteH, 96px); max-width: min(40vw, 520px); border-radius: 26px; }
   body.hintergrund .uhr, body.hintergrund .temp, body.hintergrund #musik, body.hintergrund #musikErlauben, body.hintergrund #ortDialog { display: none !important; }
   #ortHintergrund[hidden], #ortUpdate[hidden], #updateHinweis[hidden] { display: none; }
   #sperrKnopf { position: fixed; right: max(2vw, env(safe-area-inset-right, 0px)); bottom: max(3vh, env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 1vh;
@@ -2238,12 +2240,23 @@ function senderBild(x) {
   g.fillStyle = x.farbe; g.fillRect(0, 0, 160, 160); g.fillStyle = "#fff"; g.font = "bold " + (x.kurz.length > 3 ? 40 : 52) + "px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(x.kurz, 80, 84);
   return c.toDataURL("image/png");
 }
+// Startbildschirm: die App meldet Hoehe der Leiste und ob sie neben das Radio passt; wir melden die rechte Kante des Radios
+window.leisteLage = (h, neben) => { document.documentElement.style.setProperty("--leisteH", h + "px"); document.body.classList.toggle("gestapelt", !neben); radioKanteMelden(); };
+let radioKanteAlt = -1;
+function radioKanteMelden() {
+  if (!START || !window.KaminStart || !KaminStart.radioRechts) return;
+  const sichtbar = [document.getElementById("radioWidget"), document.getElementById("musik")].filter(e => e && !e.hidden && getComputedStyle(e).display !== "none");
+  const x = sichtbar.length ? Math.ceil(Math.max(...sichtbar.map(e => e.getBoundingClientRect().right))) : 0;
+  if (x !== radioKanteAlt) { radioKanteAlt = x; KaminStart.radioRechts(x); }
+}
+if (START && window.ResizeObserver) { const ro = new ResizeObserver(radioKanteMelden); ["radioWidget", "musik"].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); }
+if (START) { new MutationObserver(radioKanteMelden).observe(document.body, { attributes: true, attributeFilter: ["class"] }); window.addEventListener("resize", radioKanteMelden); }
 // Radio-Steuerung auf dem Startbildschirm: zuletzt gehoerter Sender, Einschalten, Senderwahl
 function letzterSender() { let id = null; try { id = localStorage.getItem("kaminuhr-radio-letzt"); } catch (e) {} const l = senderListe(); return l.find(x => x.id === id) || l[0]; }
 function radioWidgetZeigen() {
   const x = letzterSender(); document.getElementById("rwSender").textContent = x ? x.name : "Radio";
   let laut = ""; try { if (window.KaminSystem && KaminSystem.lautstaerke) { const [v, m] = KaminSystem.lautstaerke().split("/").map(Number); if (m) laut = " · Lautstärke " + Math.round(v * 100 / m) + " %"; } } catch (e) {}
-  document.getElementById("rwInfo").textContent = "Radio ist aus" + laut;
+  document.getElementById("rwInfo").textContent = "Aus" + laut;
 }
 [["rwLeiser", "leiser"], ["rwLauter", "lauter"]].forEach(([id, was]) => document.getElementById(id).addEventListener("click", () => { radioSteuern(was); radioWidgetZeigen(); }));
 document.getElementById("rwPlay").addEventListener("click", () => { const x = letzterSender(); if (x) radioStarten(x); });
@@ -2333,7 +2346,7 @@ function vorschauLeiste() {
 
 // ---- Start ----
 if (HINTERGRUND) document.body.classList.add("hintergrund");
-if (START) { document.body.classList.add("start"); radioWidgetZeigen(); }
+if (START) { document.body.classList.add("start"); radioWidgetZeigen(); radioKanteMelden(); }
 // Launcher: Senderwahl braucht den ganzen Bildschirm
 if (START) { const mo = new MutationObserver(() => { const offen = !document.getElementById("radioWahl").hidden || !document.getElementById("ortDialog").hidden; window.KaminStart ? KaminStart.vollbild(offen) : parent.postMessage({ kaminVollbild: offen }, "*"); });
   ["radioWahl", "ortDialog"].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ["hidden"] })); }
