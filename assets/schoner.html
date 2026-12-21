@@ -2159,8 +2159,9 @@ document.getElementById("ortEingabe").addEventListener("keydown", e => { if (e.k
 // Die App ruft jetztLaeuft({titel, kuenstler, app, spielt, bild}) auf; ohne Wiedergabe null.
 let musikAus = 0, jetztLaeuftIntern = false;
 function jetztLaeuft(d) {
-  // Meldungen anderer Apps ignorieren, solange das eingebaute Radio laeuft
-  if (jetztLaeuftIntern && radioSender) return;
+  // Meldungen anderer Apps ignorieren, solange das eingebaute Radio wirklich spielt (angehalten: Spotify & Co. zeigen)
+  if (jetztLaeuftIntern && radioSender && radioSpielt()) return;
+  if (d) jetztLaeuftIntern = false;
   jetztLaeuftAnzeigen(d);
 }
 function jetztLaeuftAnzeigen(d) {
