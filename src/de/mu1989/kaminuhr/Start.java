@@ -493,19 +493,21 @@ public class Start extends MainActivity {
 
     // ---------- Verschieben per Hand ----------
     private final List<View> zeilen = new ArrayList<>();
-    private float ziehStartY; private int ziehScroll;
+    private float ziehStartY; private int ziehScroll; private int ziehtZeile = -1;
 
     private boolean ziehen(int i, View z, MotionEvent ev) {
         if (!(einst instanceof ScrollView)) return false;
         ScrollView sv = (ScrollView) einst;
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                ziehtZeile = i;
                 ziehStartY = ev.getRawY(); ziehScroll = sv.getScrollY();
                 sv.requestDisallowInterceptTouchEvent(true);
                 z.setElevation(dp(10)); z.setScaleX(1.02f); z.setScaleY(1.02f); z.setAlpha(1f);
                 weckerEinst();
                 return true;
             case MotionEvent.ACTION_MOVE: {
+                if (ziehtZeile != i) return false;
                 // am oberen/unteren Rand von selbst weiterrollen
                 int[] p = new int[2]; sv.getLocationOnScreen(p);
                 float y = ev.getRawY() - p[1], rand = dp(72);
@@ -522,13 +524,15 @@ public class Start extends MainActivity {
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
+                // nur einmal auswerten: das Neuaufbauen der Liste loest selbst ein CANCEL fuer den Griff aus
+                if (ziehtZeile != i) return true;
+                ziehtZeile = -1;
                 int ziel = zielIndex(i, z);
                 sv.requestDisallowInterceptTouchEvent(false);
-                if (ziel != i && i < liste.size()) { Eintrag e = liste.remove(i); liste.add(ziel, e); speichern(); kachelnBauen(); }
+                if (ziel != i && i < liste.size() && ziel >= 0 && ziel < liste.size()) { Eintrag e = liste.remove(i); liste.add(ziel, e); speichern(); }
                 int scroll = sv.getScrollY();
-                einstellungenBauen();
-                sv.post(() -> sv.scrollTo(0, scroll));
-                weckerEinst();
+                // erst nach dem laufenden Touch-Ereignis neu aufbauen, nie mittendrin
+                haupt.post(() -> { kachelnBauen(); einstellungenBauen(); sv.post(() -> sv.scrollTo(0, scroll)); weckerEinst(); });
                 return true;
             }
         }
