@@ -51,12 +51,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Startbildschirm (HOME) der Heim-Ausgabe: oben die Kamin-Szene, unten wenige grosse Kacheln,
+/** Startbildschirm (HOME): die Kamin-Szene ueber den ganzen Bildschirm, davor schwebend eine Leiste mit bis zu 5 Apps,
  *  Seite 2 fuer weitere Apps, Einstellungen fuers Personal hinter einer PIN.
  *  Bewusst ruhig: keine Toene, kein Blinken, keine ploetzlichen Fenster fuer die Bewohner. */
 public class Start extends MainActivity {
     static final String RADIO = "kaminuhr:radio";
-    static final int MAX1 = 4, MAX2 = 12;
+    static final int MAX1 = 5, MAX2 = 12; // MAX2: je Seite 2 und Seite 3
     static final long SEITE2_ZU = 5 * 60000L, EINST_ZU = 2 * 60000L;
     static final int HOLZ = 0xFF1B110B, CREME = 0xFFFFE9CC, RAND = 0x38FFE2BF;
 
@@ -70,7 +70,7 @@ public class Start extends MainActivity {
     private final Map<String, Drawable> symbole = new HashMap<>();
     private FrameLayout wurzel;
     private LinearLayout spalte;
-    private Raster kacheln;
+    private LinearLayout kacheln;
     private View unten;
     private TextView personal;
     private View seite2, pin, einst;
@@ -113,22 +113,20 @@ public class Start extends MainActivity {
         float breite = getResources().getDisplayMetrics().widthPixels;
         wurzel = new FrameLayout(this);
         wurzel.setBackgroundColor(HOLZ);
-        spalte = new LinearLayout(this);
-        spalte.setOrientation(LinearLayout.VERTICAL);
-        spalte.addView(w, new LinearLayout.LayoutParams(-1, 0, hoch ? 56 : 63));
-        FrameLayout u = new FrameLayout(this);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFF2A1A11, HOLZ });
-        u.setBackground(bg);
-        View kante = new View(this); kante.setBackgroundColor(0xFF4A2E1E);
-        u.addView(kante, new FrameLayout.LayoutParams(-1, Math.max(2, (int) (px * .004f))));
-        kacheln = new Raster(this);
-        int rand = (int) ((hoch ? breite : px) * .026f);
-        kacheln.setPadding(rand, (int) (px * .024f), rand, (int) (px * .046f));
-        kacheln.abstand = (int) (breite * .022f);
-        u.addView(kacheln, new FrameLayout.LayoutParams(-1, -1));
-        unten = u;
-        spalte.addView(u, new LinearLayout.LayoutParams(-1, 0, hoch ? 44 : 37));
-        wurzel.addView(spalte, new FrameLayout.LayoutParams(-1, -1));
+        // Szene ueber den ganzen Bildschirm
+        wurzel.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        // davor schwebend: Leiste mit den Apps, wie das Dock eines normalen Tablets
+        kacheln = new LinearLayout(this);
+        kacheln.setOrientation(LinearLayout.HORIZONTAL);
+        kacheln.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x99140C08); bg.setCornerRadius(dp(26)); bg.setStroke(Math.max(1, dp(1)), 0x30FFE2BF);
+        kacheln.setBackground(bg);
+        kacheln.setPadding(dp(10), dp(8), dp(10), dp(6));
+        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dp.bottomMargin = dp(18);
+        unten = kacheln;
+        wurzel.addView(kacheln, dp);
 
         personal = new TextView(this);
         personal.setTextColor(0x61FFE2BF);
@@ -141,6 +139,36 @@ public class Start extends MainActivity {
     }
 
     private void personalText() { if (personal != null) personal.setText(updateDa ? "Personal · Update" : "Personal"); }
+
+    /** Ein App-Symbol in normaler Groesse mit Namen darunter (Leiste und Seite 2). */
+    private View appSymbol(String text, Drawable bild, View.OnClickListener klick) {
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        GradientDrawable a = new GradientDrawable(); a.setColor(0x33FFE2BF); a.setCornerRadius(dp(16));
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] { android.R.attr.state_pressed }, a);
+        s.addState(new int[] {}, new GradientDrawable());
+        k.setBackground(s);
+        k.setPadding(dp(6), dp(8), dp(6), dp(6));
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(bild);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        k.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(0xFFFFF8EC);
+        t.setTextSize(16);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(6);
+        k.addView(t, tp);
+        k.setOnClickListener(klick);
+        k.setContentDescription(text);
+        return k;
+    }
 
     private void vollbildSetzen(boolean an) {
         unten.setVisibility(an ? View.GONE : View.VISIBLE);
@@ -192,7 +220,7 @@ public class Start extends MainActivity {
             if (bekannt) continue;
             ApplicationInfo ai = m.getValue().activityInfo.applicationInfo;
             boolean system = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;
-            String ort = auto && !system && anzahl("s2") < MAX2 ? "s2" : "aus";
+            String ort = !auto || system ? "aus" : anzahl("s2") < MAX2 ? "s2" : anzahl("s3") < MAX2 ? "s3" : "aus";
             liste.add(new Eintrag(m.getKey(), String.valueOf(m.getValue().loadLabel(pm)), ort));
         }
         speichern();
@@ -217,78 +245,48 @@ public class Start extends MainActivity {
         } catch (Exception x) { }
     }
 
-    // ---------- Kacheln ----------
-    private View kachel(String text, Drawable bild, View.OnClickListener klick, boolean gross) {
-        LinearLayout k = new LinearLayout(this);
-        boolean quer = !hoch;
-        k.setOrientation(LinearLayout.VERTICAL);
-        k.setGravity(Gravity.CENTER);
-        GradientDrawable n = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFF4A2E1C, 0xFF382214 });
-        GradientDrawable a = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFF5C3A22, 0xFF4A2C18 });
-        float r = (quer ? px : getResources().getDisplayMetrics().widthPixels) * (quer ? .035f : .034f);
-        for (GradientDrawable g : new GradientDrawable[] { n, a }) { g.setCornerRadius(r); g.setStroke(Math.max(2, dp(1.5f)), RAND); }
-        StateListDrawable s = new StateListDrawable();
-        s.addState(new int[] { android.R.attr.state_pressed }, a);
-        s.addState(new int[] {}, n);
-        k.setBackground(s);
-        // Symbol deutlich kleiner als die Kachel: hoechstens 72 dp, die Schrift bleibt gross
-        float bezug = Math.min(hoch ? getResources().getDisplayMetrics().widthPixels * .085f : px * .085f, dp(72));
-        ImageView iv = new ImageView(this);
-        iv.setImageDrawable(bild);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams((int) bezug, (int) bezug);
-        ip.bottomMargin = (int) (px * .016f);
-        k.addView(iv, ip);
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(CREME);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.CENTER);
-        t.setMaxLines(2);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, hoch ? getResources().getDisplayMetrics().widthPixels * .046f : px * .036f);
-        k.addView(t, new LinearLayout.LayoutParams(-2, -2));
-        k.setPadding(dp(6), dp(6), dp(6), dp(6));
-        k.setOnClickListener(klick);
-        k.setContentDescription(text);
-        return k;
-    }
-
+    // ---------- Leiste ----------
     private void kachelnBauen() {
         if (kacheln == null) return;
         kacheln.removeAllViews();
         List<Eintrag> s1 = new ArrayList<>(), s2 = new ArrayList<>();
-        for (Eintrag e : liste) { if (e.ort.equals("s1") && s1.size() < MAX1) s1.add(e); if (e.ort.equals("s2") && s2.size() < MAX2) s2.add(e); }
-        for (Eintrag e : s1) kacheln.addView(kachel(e.name, symbol(e), v -> oeffnen(e), true));
-        if (!s2.isEmpty()) kacheln.addView(kachel("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(), true));
-        int n = kacheln.getChildCount();
-        kacheln.spalten = hoch ? 2 : Math.max(1, n);
+        for (Eintrag e : liste) { if (e.ort.equals("s1") && s1.size() < MAX1) s1.add(e); if (e.ort.equals("s2") || e.ort.equals("s3")) s2.add(e); }
+        for (Eintrag e : s1) kacheln.addView(appSymbol(e.name, symbol(e), v -> oeffnen(e)), new LinearLayout.LayoutParams(dp(104), -2));
+        if (!s2.isEmpty()) kacheln.addView(appSymbol("Mehr", new Zeichen(0xFF7A5A3A, false), v -> seite2Zeigen(anzahl("s2") > 0 ? 2 : 3)), new LinearLayout.LayoutParams(dp(104), -2));
+        kacheln.setVisibility(kacheln.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         if (seite2 != null) { wurzel.removeView(seite2); seite2 = null; }
     }
 
     // ---------- Seite 2 ----------
-    private void seite2Zeigen() {
-        if (seite2 == null) {
-            LinearLayout l = new LinearLayout(this);
-            l.setOrientation(LinearLayout.VERTICAL);
-            l.setBackgroundColor(HOLZ);
-            int r = (int) (px * .04f);
-            l.setPadding(r, r, r, r);
-            l.setClickable(true);
-            TextView t = titel("Weitere Apps");
-            l.addView(t, new LinearLayout.LayoutParams(-1, -2));
-            Raster g = new Raster(this);
-            g.spalten = hoch ? 2 : 3; g.abstand = (int) (px * .024f);
-            g.setPadding(0, (int) (px * .03f), 0, (int) (px * .03f));
-            for (Eintrag e : liste) if (e.ort.equals("s2") && g.getChildCount() < MAX2) g.addView(kachel(e.name, symbol(e), v -> { zeige(seite2, false); oeffnen(e); }, false));
-            l.addView(g, new LinearLayout.LayoutParams(-1, 0, 1));
-            Button z = knopf("Zurück zum Kamin", true);
-            z.setOnClickListener(v -> zeige(seite2, false));
-            LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(-2, -2); zp.gravity = Gravity.CENTER_HORIZONTAL;
-            l.addView(z, zp);
-            seite2 = l;
-            wurzel.addView(l, new FrameLayout.LayoutParams(-1, -1));
-        }
-        zeige(seite2, true);
+    /** Seite 2 oder 3: weitere Apps in normaler Groesse, ueber dem leicht durchscheinenden Kamin. */
+    private void seite2Zeigen(int nr) {
+        if (seite2 != null) { wurzel.removeView(seite2); seite2 = null; }
+        String ort = "s" + nr;
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(0xE6140C08); // Kamin schimmert durch
+        int r = (int) (px * .04f);
+        l.setPadding(r, r, r, r);
+        l.setClickable(true);
+        l.addView(titel(anzahl("s3") > 0 ? "Weitere Apps · Seite " + nr : "Weitere Apps"), new LinearLayout.LayoutParams(-1, -2));
+        Raster g = new Raster(this);
+        int breite = getResources().getDisplayMetrics().widthPixels;
+        g.spalten = Math.max(3, Math.min(6, breite / dp(150))); g.abstand = dp(12); g.zelle = dp(118);
+        g.setPadding(0, dp(24), 0, dp(24));
+        for (Eintrag e : liste) if (e.ort.equals(ort) && g.getChildCount() < MAX2) g.addView(appSymbol(e.name, symbol(e), v -> { zeige(seite2, false); oeffnen(e); }));
+        l.addView(g, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout unten2 = new LinearLayout(this); unten2.setGravity(Gravity.CENTER);
+        if (nr == 3 && anzahl("s2") > 0) { Button b = knopf("‹ Seite 2", false); b.setOnClickListener(v -> seite2Zeigen(2)); unten2.addView(b); }
+        Button z = knopf("Zurück zum Kamin", true);
+        z.setOnClickListener(v -> zeige(seite2, false));
+        LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(-2, -2); zp.leftMargin = dp(16); zp.rightMargin = dp(16);
+        unten2.addView(z, zp);
+        if (nr == 2 && anzahl("s3") > 0) { Button b = knopf("Seite 3 ›", false); b.setOnClickListener(v -> seite2Zeigen(3)); unten2.addView(b); }
+        l.addView(unten2, new LinearLayout.LayoutParams(-1, -2));
+        seite2 = l;
+        wurzel.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        l.setAlpha(1f); l.setVisibility(View.VISIBLE);
+        if (nr == 2 || anzahl("s2") == 0) { l.setAlpha(0f); l.animate().alpha(1f).setDuration(350).start(); }
         haupt.removeCallbacks(seite2Zu); haupt.postDelayed(seite2Zu, SEITE2_ZU);
     }
 
@@ -408,7 +406,7 @@ public class Start extends MainActivity {
         }
         l.addView(up);
 
-        l.addView(ueberschrift("Apps für die Bewohner: Seite 1 " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + MAX2 + ". Name frei wählbar."));
+        l.addView(ueberschrift("Apps für die Bewohner: Leiste " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + MAX2 + ", Seite 3 " + anzahl("s3") + " von " + MAX2 + ". Name frei wählbar."));
         for (int i = 0; i < liste.size(); i++) l.addView(appZeile(i));
 
         l.addView(ueberschrift("Weiteres"));
@@ -448,14 +446,14 @@ public class Start extends MainActivity {
         mitte.addView(h);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, -2, 1); mp.leftMargin = dp(12); mp.rightMargin = dp(12);
         z.addView(mitte, mp);
-        Button ort = knopf(e.ort.equals("s1") ? "Seite 1 (Kamin)" : e.ort.equals("s2") ? "Seite 2" : "Ausgeblendet", false);
+        Button ort = knopf(e.ort.equals("s1") ? "Leiste (Kamin)" : e.ort.equals("s2") ? "Seite 2" : e.ort.equals("s3") ? "Seite 3" : "Ausgeblendet", false);
         ort.setOnClickListener(v -> {
-            String[] folge = { "s1", "s2", "aus" };
-            int p = e.ort.equals("s1") ? 0 : e.ort.equals("s2") ? 1 : 2;
-            for (int s = 1; s <= 3; s++) {
-                String n = folge[(p + s) % 3];
+            String[] folge = { "s1", "s2", "s3", "aus" };
+            int p = e.ort.equals("s1") ? 0 : e.ort.equals("s2") ? 1 : e.ort.equals("s3") ? 2 : 3;
+            for (int s = 1; s <= 4; s++) {
+                String n = folge[(p + s) % 4];
                 if (n.equals("s1") && anzahl("s1") >= MAX1) continue;
-                if (n.equals("s2") && anzahl("s2") >= MAX2) continue;
+                if ((n.equals("s2") || n.equals("s3")) && anzahl(n) >= MAX2) continue;
                 e.ort = n; break;
             }
             speichern(); einstellungenBauen();
@@ -572,14 +570,14 @@ public class Start extends MainActivity {
 
     // ---------- Raster: Kinder gleichmaessig in Spalten und Zeilen ----------
     static final class Raster extends ViewGroup {
-        int spalten = 4, abstand = 16;
+        int spalten = 4, abstand = 16, zelle = 0; // zelle > 0: feste Zeilenhoehe statt Flaeche fuellen
         Raster(Context c) { super(c); }
         private int zeilen() { return Math.max(1, (getChildCount() + spalten - 1) / spalten); }
         @Override protected void onMeasure(int w, int h) {
             int bw = MeasureSpec.getSize(w), bh = MeasureSpec.getSize(h);
             int z = zeilen();
             int cw = (bw - getPaddingLeft() - getPaddingRight() - abstand * (spalten - 1)) / spalten;
-            int ch = (bh - getPaddingTop() - getPaddingBottom() - abstand * (z - 1)) / z;
+            int ch = zelle > 0 ? zelle : (bh - getPaddingTop() - getPaddingBottom() - abstand * (z - 1)) / z;
             for (int i = 0; i < getChildCount(); i++)
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.max(0, cw), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, ch), MeasureSpec.EXACTLY));
             setMeasuredDimension(bw, bh);
@@ -587,7 +585,7 @@ public class Start extends MainActivity {
         @Override protected void onLayout(boolean c, int l, int t, int r, int b) {
             int z = zeilen();
             int cw = (r - l - getPaddingLeft() - getPaddingRight() - abstand * (spalten - 1)) / spalten;
-            int ch = (b - t - getPaddingTop() - getPaddingBottom() - abstand * (z - 1)) / z;
+            int ch = zelle > 0 ? zelle : (b - t - getPaddingTop() - getPaddingBottom() - abstand * (z - 1)) / z;
             for (int i = 0; i < getChildCount(); i++) {
                 int x = getPaddingLeft() + (i % spalten) * (cw + abstand), y = getPaddingTop() + (i / spalten) * (ch + abstand);
                 getChildAt(i).layout(x, y, x + cw, y + ch);

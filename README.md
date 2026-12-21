@@ -2,9 +2,10 @@
 
 Ein ruhiger Startbildschirm (Launcher) für Android-Tablets in Senioreneinrichtungen, auf Basis der [Kaminuhr](https://github.com/mu198/kaminuhr).
 
-- Oben die Kamin- und Jahreszeiten-Szene der Kaminuhr: Uhrzeit, Tageszeit, Datum, echtes Wetter, Countdown zum nächsten Feiertag, „Jetzt läuft“
-- Unten bis zu vier große Kacheln, zum Beispiel das eingebaute Radio, Musik, Fotos
-- „Mehr“ führt zu einer zweiten Seite mit bis zu zwölf weiteren Apps (Mediatheken, Spiele …). Nach fünf Minuten ohne Berührung geht es von selbst zurück zum Kamin.
+- Die Kamin- und Jahreszeiten-Szene der Kaminuhr füllt den ganzen Bildschirm: Uhrzeit, Tageszeit, Datum, echtes Wetter, Countdown zum nächsten Feiertag, „Jetzt läuft“
+- Davor schwebt unten eine Leiste mit bis zu fünf Apps in normaler Größe, wie bei einem gewöhnlichen Tablet, dazu „Mehr“
+- Radio-Steuerung auf dem Startbildschirm: zuletzt gehörter Sender, Einschalten, Senderwahl; läuft das Radio, Lauter, Leiser, Pause und Senderwechsel
+- „Mehr“ führt zu Seite 2 und bei Bedarf Seite 3 mit je bis zu zwölf weiteren Apps (Mediatheken, Spiele, LibreTube …). Nach fünf Minuten ohne Berührung geht es von selbst zurück zum Kamin.
 - Neu installierte Apps erscheinen von selbst auf Seite 2, gelöschte verschwinden (abschaltbar)
 - Unten rechts „Personal“: mit der PIN des Tablets (Bildschirmsperre) zu den Einstellungen. Hat das Tablet keine Bildschirmsperre, gilt eine eigene PIN (anfangs **1234**, bitte gleich ändern). Dort legt das Personal fest, welche App auf Seite 1, auf Seite 2 oder gar nicht erscheint, vergibt Namen, ändert die Reihenfolge, wählt den Ort fürs Wetter, sucht nach Updates und erreicht alle Apps und die Android-Einstellungen.
 - Ruhig: keine Töne, kein Blinken, Fenster blenden sanft ein
