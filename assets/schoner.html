@@ -2305,11 +2305,15 @@ function radioAnKamin() {
 function planZeigen(text) {
   const el = document.getElementById("plan"); if (!el) return;
   const jetzt = new Date(), min = jetzt.getHours() * 60 + jetzt.getMinutes();
-  const t = String(text || "").split(/\n/).map(z => z.trim().match(/^(\d{1,2})[:.](\d{2})\s*(?:Uhr)?\s*[-–:]?\s*(.+)$/)).filter(Boolean)
-    .map(m => ({ m: +m[1] * 60 + +m[2], zeit: m[1].padStart(2, "0") + ":" + m[2], was: m[3] })).sort((a, b) => a.m - b.m);
+  // nachsichtig lesen: „12:00 Mittagessen“, „12.00 Uhr - Mittagessen“, „12 Uhr Mittagessen“, „9h Frühstück“
+  const t = String(text || "").split(/\r?\n/).map(z => { z = z.trim();
+      const v = z.match(/^(\d{1,2})(?:\s*[:.,h]\s*(\d{2}))?\s*(?:Uhr|h)?\s*[-–:,]?\s*(\S.*)$/i); if (v) return v;
+      const h = z.match(/^(\S.*?)\s*[-–:,]?\s+(?:um\s+)?(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:Uhr|h)$/i); // „Mittagessen 12 Uhr“
+      return h ? [h[0], h[2], h[3], h[1]] : null; }).filter(m => m && +m[1] < 24 && (!m[2] || +m[2] < 60))
+    .map(m => { const mm = m[2] || "00"; return { m: +m[1] * 60 + +mm, zeit: m[1] + ":" + mm, was: m[3] }; }).sort((a, b) => a.m - b.m);
   const laufend = t.filter(x => x.m <= min && min < x.m + 30).pop();
   const naechster = t.find(x => x.m > min);
-  el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? "Um " + naechster.zeit + " Uhr: " + naechster.was : "";
+  el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? "Um " + naechster.zeit + " Uhr: " + naechster.was : t.length ? "Morgen um " + t[0].zeit + " Uhr: " + t[0].was : "";
 }
 function startExtras() {
   if (!START || !window.KaminStart || !KaminStart.tagesplan) return;
