@@ -442,7 +442,7 @@ function jetzt() {
   const n = new Date();
   let d = n;
   if (VORGABE.datum) { d = new Date(VORGABE.datum + "T00:00"); d.setHours(n.getHours(), n.getMinutes()); }
-  if (VORGABE.stunde != null) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), VORGABE.stunde, n.getMinutes()); }
+  if (VORGABE.stunde != null) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), VORGABE.stunde, VORGABE.minute != null ? VORGABE.minute : n.getMinutes()); }
   return d;
 }
 
@@ -516,7 +516,7 @@ function anlassText(d) {
 
 // Bausteine je Szene
 const SZENEN = {
-  advent:      { feuer: 1, rechts: "tanne",   sims: "advent",    haengen: "socken",        land: "winter",   wetter: "schnee", flieger: "santa",      nacht: 1 },
+  advent:      { feuer: 1, rechts: "tanne",   sims: "advent",    haengen: "socken",        land: "winter",   wetter: "schnee", flieger: "santa" },
   silvester:   { feuer: 1, rechts: "tanne",   sims: "silvester", haengen: "luftschlangen", land: "winter",   wetter: "schnee", flieger: "feuerwerk" },
   winter:      { feuer: 1, rechts: "pflanze", sims: "winter",    haengen: "lichterkette",  land: "winter",   wetter: "schnee", flieger: "voegel" },
   fruehling:   { feuer: 1, rechts: "zweige",  sims: "fruehling", haengen: "blumen",        land: "fruehling", wetter: "bluete", flieger: "voegel" },
@@ -583,11 +583,21 @@ function szeneFuer(d) {
 }
 
 // Tageslicht in Brandenburg (grob, Ortszeit): 0 = Nacht, 1 = Tag
+// Echter Sonnenauf- und -untergang fuer Datum und Wetter-Ort (in Ortszeit des Geraets, Stunden als Dezimalzahl)
+function sonnenZeiten(d) {
+  const o = (typeof WETTER_ORT !== "undefined" && WETTER_ORT) || { lat: 52.52, lon: 13.41 };
+  const n = Math.floor((nurTag(d) - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1, R = Math.PI / 180;
+  const dekl = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * R, B = 2 * Math.PI * (n - 81) / 364;
+  const zeitgl = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); // Minuten
+  const phi = o.lat * R, c = (Math.sin(-0.833 * R) - Math.sin(phi) * Math.sin(dekl)) / (Math.cos(phi) * Math.cos(dekl));
+  const mittag = 12 - o.lon / 15 - zeitgl / 60 - d.getTimezoneOffset() / 60;
+  if (c >= 1) return { auf: mittag, unter: mittag };          // Polarnacht
+  if (c <= -1) return { auf: mittag - 12, unter: mittag + 12 }; // Mitternachtssonne
+  const H = Math.acos(c) / R / 15;
+  return { auf: mittag - H, unter: mittag + H };
+}
 function helligkeit(d) {
-  if (VORGABE.stunde != null) d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), VORGABE.stunde, 0);
-  const doy = Math.floor((nurTag(d) - new Date(d.getFullYear(), 0, 1)) / 864e5);
-  const w = Math.cos(2 * Math.PI * (doy - 172) / 365);
-  const auf = 6.4 - 1.7 * w, unter = 18.7 + 2.8 * w;
+  const { auf, unter } = sonnenZeiten(d);
   const h = d.getHours() + d.getMinutes() / 60;
   const s = v => Math.max(0, Math.min(1, v));
   return Math.min(s((h - auf + 0.6) / 1.2), s((unter + 0.6 - h) / 1.2));
@@ -2412,9 +2422,10 @@ function vorschauLeiste() {
   const opt = (o, sel) => o.map(([v, t]) => `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
   const sz = [["", "Heute (automatisch)"]].concat(Object.keys(BEISPIEL_DATUM).map(k => [k, VORSCHAU_NAMEN[k]]));
   bar.innerHTML = `<button id="vAuf">Szene wählen</button><select id="vAusgabe">${opt([["heim", "Ausgabe: Seniorenheim"], ["zuhause", "Ausgabe: Zuhause"]], VORGABE.ausgabe)}</select><select id="vSzene">${opt(sz, VORGABE.anlass || "")}</select>` +
-    `<select id="vZeit">${opt([["", "Uhrzeit jetzt"], ["9", "Morgen"], ["13", "Mittag"], ["18", "Abend"], ["23", "Nacht"]], VORGABE.stunde == null ? "" : String(VORGABE.stunde))}</select>` +
+    `<select id="vZeit">${opt([["", "Uhrzeit jetzt"], ["auf", "Sonnenaufgang"], ["9", "Morgen"], ["13", "Mittag"], ["unter", "Abendrot"], ["18", "Abend"], ["23", "Nacht"]], VORGABE.stunde == null ? "" : String(VORGABE.stunde))}</select>` +
     `<select id="vWetter">${opt([["", "Wetter live"], ["klar", "Sonne"], ["wolkig", "Wolken"], ["bedeckt", "bedeckt"], ["nebel", "Nebel"], ["regen", "Regen"], ["schnee", "Schnee"], ["gewitter", "Gewitter"]], VORGABE.wetter || "")}</select>` +
     `<select id="vMusik">${opt([["", "Musik aus"], ["spotify", "Musik-App spielt"], ["transistor", "Radio-App"]], "")}</select>` +
+    `<select id="vTier">${opt([["", "Tier zeigen …"], ["kuscheln", "Carlo kuschelt mit Egon"], ["mops", "Egon, der Mops"], ["carlo", "Kater Carlo"], ["jagd", "Katze jagt Maus"], ["baum", "Hinter dem Baum"], ["katze", "Minka schläft"], ["wolle", "Minka und die Wolle"], ["hund", "Bello"], ["dackel", "Waldi, der Dackel"], ["maus", "Pieps, die Maus"], ["vogel", "Rotkehlchen"], ["igel", "Igel"], ["hase", "Hase"]], "")}</select>` +
     `<button id="vFlug">Vorbeiflug</button>`;
   document.body.appendChild(bar);
   bar.classList.add("zu");
@@ -2422,11 +2433,15 @@ function vorschauLeiste() {
   const neu = () => {
     const a = document.getElementById("vSzene").value, z = document.getElementById("vZeit").value, w = document.getElementById("vWetter").value;
     VORGABE.ausgabe = document.getElementById("vAusgabe").value;
-    VORGABE.anlass = a; VORGABE.datum = a ? BEISPIEL_DATUM[a] : null; VORGABE.stunde = z === "" ? null : +z; VORGABE.wetter = w || null;
+    VORGABE.anlass = a; VORGABE.datum = a ? BEISPIEL_DATUM[a] : null; VORGABE.minute = null;
+    if (z === "auf" || z === "unter") { const t = sonnenZeiten(jetzt())[z] + (z === "auf" ? .15 : -.15); VORGABE.stunde = Math.floor(t); VORGABE.minute = Math.round((t % 1) * 60); }
+    else VORGABE.stunde = z === "" ? null : +z;
+    VORGABE.wetter = w || null;
     wetterHolen(); uhr(); szenePruefen(jetzt(), true);
   };
   ["vAusgabe", "vSzene", "vZeit", "vWetter"].forEach(id => document.getElementById(id).addEventListener("change", neu));
   document.getElementById("vMusik").addEventListener("change", e => { attrappe = MUSIK_BEISPIELE[e.target.value] || null; attrappeNr = 0; attrappeSpielt = true; if (attrappe) musikAttrappe(""); else jetztLaeuft(null); });
+  document.getElementById("vTier").addEventListener("change", e => { const w = e.target.value; e.target.value = ""; if (w) tierVorfuehren(w); });
   document.getElementById("vFlug").addEventListener("click", () => { flieger = null; fliegerNaechster = 0; fliegerErzwungen = true; raketen.push({ x: 0.5, y: 0.9, v: 0.016, ziel: 0.2, f: "#ffd84a" }); });
 }
 
@@ -2542,7 +2557,10 @@ const TIER_BILD = {
 const tierBox = document.createElement("div"); tierBox.id = "tiere"; document.body.appendChild(tierBox);
 const gesch = document.createElement("div"); gesch.className = "geschichte"; gesch.id = "geschichte";
 (document.querySelector(".uhr") || document.body).appendChild(gesch);
-const warte = ms => new Promise(r => setTimeout(r, ms));
+let tierLauf = 0;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+// warte: bricht eine Tiergeschichte ab, wenn in der Vorschau schon das naechste Tier gewaehlt wurde
+const warte = ms => { const n = tierLauf; return new Promise((r, x) => setTimeout(() => n === tierLauf ? r() : x(new Error("abgebrochen")), ms)); };
 let tierLaeuft = false, tierNaechster = Date.now() + 90000;
 const zufall = a => a[Math.floor(Math.random() * a.length)];
 
@@ -2560,9 +2578,9 @@ function tierStellen(el, x, unten, dauerS) {
   el.style.transition = dauerS ? `opacity 1.6s ease, transform ${dauerS}s linear` : "opacity 1.6s ease";
   el.style.bottom = unten + "px";
   el.style.transform = `translateX(${Math.round(x)}px)`;
-  return warte((dauerS || 0) * 1000);
+  return pause((dauerS || 0) * 1000);
 }
-async function tierWeg(el) { el.classList.remove("da"); await warte(1700); el.remove(); }
+async function tierWeg(el) { el.classList.remove("da"); await pause(1700); el.remove(); }
 
 // Satzweise erzaehlen, jeder Satz einige Sekunden, sanft ueberblendet
 let erzaehlNr = 0;
@@ -2571,11 +2589,11 @@ async function erzaehlen(saetze) {
   document.body.classList.add("erzaehlt");
   for (const s of saetze) {
     if (nr !== erzaehlNr) return;
-    gesch.classList.remove("da"); await warte(1900);
+    gesch.classList.remove("da"); await pause(1900);
     if (nr !== erzaehlNr) return;
-    gesch.textContent = s; gesch.classList.add("da"); await warte(Math.max(6500, s.length * 140));
+    gesch.textContent = s; gesch.classList.add("da"); await pause(Math.max(6500, s.length * 140));
   }
-  if (nr === erzaehlNr) { gesch.classList.remove("da"); await warte(1900); if (nr === erzaehlNr) { gesch.textContent = ""; document.body.classList.remove("erzaehlt"); } }
+  if (nr === erzaehlNr) { gesch.classList.remove("da"); await pause(1900); if (nr === erzaehlNr) { gesch.textContent = ""; document.body.classList.remove("erzaehlt"); } }
 }
 function herzchen(el, zeichen) {
   const r = el.getBoundingClientRect();
@@ -2996,7 +3014,8 @@ function tierAuswahl() {
 async function tierStarten(fn) {
   if (tierLaeuft || !fn) return;
   tierLaeuft = true;
-  try { await fn(); } catch (e) { } finally { tierLaeuft = false; tierNaechster = Date.now() + (3 + Math.random() * 4) * 60000; }
+  const nr = ++tierLauf;
+  try { await fn(); } catch (e) { } finally { if (nr !== tierLauf) return; tierLaeuft = false; tierNaechster = Date.now() + (3 + Math.random() * 4) * 60000; }
 }
 // Ein Tier nur, wenn die Szene sichtbar ist (nicht bei offener Senderwahl, Fotoschau usw.)
 setInterval(() => {
@@ -3011,6 +3030,14 @@ mauslochSetzen(); window.addEventListener("resize", mauslochSetzen);
 // Ueberraschung: dreimal schnell auf die Uhrzeit tippen holt Minka herbei
 (() => { let n = 0, t = 0; const z = document.getElementById("zeit"); if (!z) return; z.style.pointerEvents = "auto";
   z.addEventListener("click", () => { const j = Date.now(); n = j - t < 900 ? n + 1 : 1; t = j; if (n >= 3) { n = 0; tierStarten(zufall([katzeSchlaf, hundBesuch, katzeWolle, () => mopsBesuch(), katzeJagtMaus, versteckBaum, carloBesuch, carloKuscheltEgon])); } }); })();
+// Vorschau: ein Tier sofort vorfuehren (laufendes wird ausgeblendet)
+const TIER_PROBE = () => ({ katze: katzeSchlaf, hund: hundBesuch, wolle: katzeWolle, maus: mausGuckt, vogel: vogelFenster, igel: igel, hase: hase, mops: () => mopsBesuch(), dackel: dackelBesuch, jagd: katzeJagtMaus, baum: versteckBaum, carlo: carloBesuch, kuscheln: carloKuscheltEgon });
+function tierVorfuehren(w) {
+  const fn = TIER_PROBE()[w]; if (!fn) return;
+  document.querySelectorAll(".tier").forEach(el => { el.classList.remove("da"); setTimeout(() => el.remove(), 1700); });
+  tierLauf++; erzaehlNr++; gesch.classList.remove("da"); tierLaeuft = false;
+  setTimeout(() => { document.querySelectorAll(".tier").forEach(el => el.remove()); tierStarten(fn); }, 1700);
+}
 // Zum Ausprobieren: ?tier=katze|hund|wolle|maus|vogel|igel|hase|mops|dackel|jagd|baum|carlo|kuscheln
 (() => { const w = q.get("tier"); const m = { katze: katzeSchlaf, hund: hundBesuch, wolle: katzeWolle, maus: mausGuckt, vogel: vogelFenster, igel: igel, hase: hase, mops: () => mopsBesuch(), dackel: dackelBesuch, jagd: katzeJagtMaus, baum: versteckBaum, carlo: carloBesuch, kuscheln: carloKuscheltEgon }; if (w && m[w]) setTimeout(() => tierStarten(m[w]), 800); })();
 </script>

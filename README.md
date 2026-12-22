@@ -2,7 +2,7 @@
 
 Ein ruhiger Startbildschirm (Launcher) für Android-Tablets in Senioreneinrichtungen, auf Basis der [Kaminuhr](https://github.com/mu198/kaminuhr).
 
-- Die Kamin- und Jahreszeiten-Szene der Kaminuhr füllt den ganzen Bildschirm: Uhrzeit, Tageszeit, Datum, echtes Wetter (im Fenster nur das, was draußen wirklich ist), Countdown zum nächsten Feiertag, „Jetzt läuft“
+- Die Kamin- und Jahreszeiten-Szene der Kaminuhr füllt den ganzen Bildschirm: Uhrzeit, Tageszeit, Datum, echtes Wetter (im Fenster nur das, was draußen wirklich ist, und passend zur Tageszeit: Morgendämmerung, Sonne, Abendrot, nachts Mond, nach echtem Sonnenauf- und -untergang am Wetter-Ort), Countdown zum nächsten Feiertag, „Jetzt läuft“
 - Am rechten Rand steht hochkant eine Leiste mit bis zu sechs Apps in normaler Größe, darunter „Mehr“
 - Unten links, bis an den Kamin, die Radio-Steuerung: zuletzt gehörter Sender, Einschalten, Senderwahl; läuft das Radio, Lauter, Leiser, Pause und Senderwechsel. Sender: Antenne Brandenburg, rbb 88.8, Radio Paradiso, Schlager Radio, Radio Paloma, Paloma Kultschlager, MDR Schlagerwelt, in der Weihnachtszeit zusätzlich Weihnachtsschlager und Weihnachts-Hits. Spielt eine andere App Musik (z. B. Spotify), zeigt die Karte stattdessen Titel und Cover.
 - „Mehr“ führt zu Seite 2 und bei Bedarf Seite 3. Sie fassen so viele Apps, wie auf den Bildschirm passen (12 bis 36). Nach fünf Minuten ohne Berührung geht es von selbst zurück zum Kamin.
