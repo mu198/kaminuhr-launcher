@@ -2320,14 +2320,16 @@ function planZeigen(text) {
     return [z, true];
   };
   const t = String(text || "").split(/\r?\n/).map(z => { let gilt; [z, gilt] = tageLesen(z.trim()); if (!gilt) return null;
-      z = z.replace(/^(?:ab|um|gegen|so\s+um|ca\.?|circa|etwa|ungefähr)\s+(?:ca\.?\s+|etwa\s+)?(?=\d)/i, ""); // „ab 08:30 Frühstück“
-      const v = z.match(/^(\d{1,2})(?:\s*[:.,h]\s*(\d{2}))?\s*(?:Uhr|h)?\s*[-–:,]?\s*(\S.*)$/i); if (v) return v;
+      let wort = "um"; // „ab 08:30 Frühstück“ bleibt „ab“: niemand soll das Personal auf die Minute festnageln
+      z = z.replace(/^(ab|um|gegen|so\s+um|ca\.?|circa|etwa|ungefähr)\s+(?:ca\.?\s+|etwa\s+)?(?=\d)/i, (_, w) => { w = w.toLowerCase(); wort = w === "ab" ? "ab" : w === "um" ? "um" : "gegen"; return ""; });
+      const r = (m => m && (m.wort = wort, m))((() => { const v = z.match(/^(\d{1,2})(?:\s*[:.,h]\s*(\d{2}))?\s*(?:Uhr|h)?\s*[-–:,]?\s*(\S.*)$/i); if (v) return v;
       const h = z.match(/^(\S.*?)\s*[-–:,]?\s+(?:um\s+)?(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:Uhr|h)$/i); // „Mittagessen 12 Uhr“
-      return h ? [h[0], h[2], h[3], h[1]] : null; }).filter(m => m && +m[1] < 24 && (!m[2] || +m[2] < 60))
-    .map(m => { const mm = m[2] || "00"; return { m: +m[1] * 60 + +mm, zeit: m[1] + ":" + mm, was: m[3] }; }).sort((a, b) => a.m - b.m);
+      return h ? [h[0], h[2], h[3], h[1]] : null; })()); return r; }).filter(m => m && +m[1] < 24 && (!m[2] || +m[2] < 60))
+    .map(m => { const mm = m[2] || "00"; return { m: +m[1] * 60 + +mm, zeit: m[1] + ":" + mm, was: m[3], wort: m.wort || "um" }; }).sort((a, b) => a.m - b.m);
   const laufend = t.filter(x => x.m <= min && min < x.m + 30).pop();
   const naechster = t.find(x => x.m > min);
-  el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? "Um " + naechster.zeit + " Uhr: " + naechster.was : t.length ? "Morgen um " + t[0].zeit + " Uhr: " + t[0].was : "";
+  const gross = w => w[0].toUpperCase() + w.slice(1);
+  el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? gross(naechster.wort) + " " + naechster.zeit + " Uhr: " + naechster.was : t.length ? "Morgen " + t[0].wort + " " + t[0].zeit + " Uhr: " + t[0].was : "";
 }
 function startExtras() {
   if (!START || !window.KaminStart || !KaminStart.tagesplan) return;
