@@ -2738,35 +2738,58 @@ async function hase() {
 
 // ---- Mehr Tiere: Egon der Mops, Waldi der Dackel, Minka jagt Pieps, Verstecken hinter dem Baum ----
 Object.assign(TIER_BILD, {
-  mops(mutze) { // kleiner, runder Mops: hell mit schwarzer Maske, Ringelschwanz, Falten auf der Stirn
+  mops(mutze) { // Egon nach Svens Fotos: weiss, Ruecken grau gestromt, rechts schwarzes Ohr bis ans Auge, links weisses Ohr mit schwarzem Rand, hellblaue Augen, schwarze Nase mit Fleck bis zum Maul, rosa Lefzen, braunes Halsband
     return `<svg viewBox="0 0 130 92">
-      <path class="schwanz" d="M30 40 C16 40 16 24 26 24 C34 24 32 34 26 32" stroke="#d6b083" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <rect class="b1" x="34" y="58" width="11" height="28" rx="5.5" fill="#d6b083"/><rect class="b2" x="47" y="58" width="11" height="28" rx="5.5" fill="#b8915f"/>
-      <rect class="b2" x="78" y="58" width="11" height="28" rx="5.5" fill="#d6b083"/><rect class="b1" x="91" y="58" width="11" height="28" rx="5.5" fill="#b8915f"/>
-      <ellipse cx="66" cy="52" rx="40" ry="22" fill="#d6b083"/>
-      <ellipse cx="72" cy="60" rx="20" ry="9" fill="#ecd3b0" opacity=".7"/>
-      <circle cx="104" cy="38" r="21" fill="#d6b083"/>
-      <path d="M88 22 q-8 2 -9 14 q8 -2 11 -8 z M116 20 q8 3 8 14 q-8 -3 -11 -9 z" fill="#2a1d14"/>
-      <path d="M95 24 q9 -4 18 0 M94 29 q10 -4 20 0" stroke="#a9845a" stroke-width="1.8" fill="none"/>
-      <ellipse cx="111" cy="46" rx="14" ry="11" fill="#2a1d14"/>
-      <circle cx="100" cy="36" r="4.2" fill="#1a1208"/><circle cx="114" cy="35" r="4.2" fill="#1a1208"/>
-      <circle cx="101.3" cy="34.6" r="1.3" fill="#fff" opacity=".8"/><circle cx="115.3" cy="33.6" r="1.3" fill="#fff" opacity=".8"/>
-      <ellipse cx="113" cy="43" rx="4" ry="2.6" fill="#000"/>
-      <path d="M106 50 q7 4 14 0" stroke="#5a3a2a" stroke-width="1.6" fill="none"/><path d="M111 52 q2 4 4 0" fill="#e8909a"/>
-      ${mutze ? '<path d="M90 22 L114 16 L120 -4 Z" fill="#c62828"/><circle cx="120" cy="-4" r="3.6" fill="#fff"/><rect x="88" y="18" width="28" height="5" rx="2.5" fill="#fff" transform="rotate(-12 102 20)"/>' : ""}
+      <path class="schwanz" d="M30 40 C16 40 16 24 26 24 C34 24 32 34 26 32" stroke="#7d7268" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M30 40 C16 40 16 24 26 24" stroke="#3e3732" stroke-width="2" stroke-dasharray="2 3" fill="none"/>
+      <rect class="b1" x="34" y="58" width="11" height="28" rx="5.5" fill="#d6d0c9"/><rect class="b2" x="47" y="58" width="11" height="28" rx="5.5" fill="#b9b2aa"/>
+      <path d="M37 64 l3 2 M40 72 l2 1 M50 66 l3 1" stroke="#7d7268" stroke-width="1.6"/>
+      <rect class="b2" x="78" y="58" width="12" height="28" rx="6" fill="#f4f1ec"/><rect class="b1" x="91" y="58" width="12" height="28" rx="6" fill="#e2ddd6"/>
+      <ellipse cx="66" cy="52" rx="40" ry="22" fill="#f4f1ec"/>
+      <path d="M27 50 C26 34 46 29 74 31 C86 32 88 42 80 46 C66 50 46 54 27 50 Z" fill="#6b625a"/>
+      <path d="M35 37 q3 5 4 11 M42 34 q2 6 3 13 M47 33 q3 7 2 12 M54 32 q2 8 3 15 M59 33 q1 6 2 11 M65 32 q3 7 2 14 M71 33 q2 5 2 11 M77 35 q1 4 1 8" stroke="#3a332e" stroke-width="1.3" opacity=".75"/>
+      <ellipse cx="46" cy="47" rx="8" ry="5" fill="#f4f1ec"/>
+      <ellipse cx="86" cy="58" rx="14" ry="12" fill="#f8f6f2"/>
+      <circle cx="104" cy="36" r="21" fill="#f4f1ec"/>
+      <path d="M112 17 Q125 16 124 32 Q121 39 112 38 Q107 34 108 27 Q109 21 112 17 Z" fill="#3a3430"/>
+      <path d="M89 20 q-11 0 -12 14 q7 -1 11 -8 z" fill="#f4f1ec" stroke="#1e1a18" stroke-width="2" stroke-linejoin="round"/><path d="M78 29 q0 4 -1 5 q3 -1 5 -3 z" fill="#1e1a18"/>
+      <path d="M117 15 q10 2 11 15 q-8 -2 -13 -9 z" fill="#1a1614"/>
+      <path d="M96 21 q8 -3 16 0 M95 25 q9 -3 18 0" stroke="#dcd3c8" stroke-width="1.6" fill="none"/>
+      <circle cx="97" cy="33" r="5.4" fill="#e9bdb4"/><circle cx="114" cy="32" r="5.4" fill="#d9a9a2"/>
+      <circle cx="97" cy="33" r="4" fill="#a9cdec" stroke="#2a2420" stroke-width="1.1"/><circle cx="114" cy="32" r="4" fill="#a9cdec" stroke="#2a2420" stroke-width="1.1"/>
+      <circle cx="95.6" cy="33.2" r="1.5" fill="#1a1a1a"/><circle cx="115.4" cy="32.2" r="1.5" fill="#1a1a1a"/>
+      <circle cx="97.6" cy="31.8" r=".9" fill="#fff"/><circle cx="114.6" cy="30.8" r=".9" fill="#fff"/>
+      <path d="M91 39 q5 4 10 1 M110 38 q6 3 11 -1" stroke="#b08a6a" stroke-width="1.5" fill="none"/>
+      <ellipse cx="106" cy="47" rx="13" ry="9" fill="#f2dfd9"/>
+      <path d="M102 44 Q108 42 111 45 Q112 51 109 55 Q105 56 105 52 Q104 48 102 44 Z" fill="#1a1716"/>
+      <ellipse cx="106" cy="41.5" rx="6.5" ry="4.4" fill="#111"/><circle cx="104" cy="41" r=".9" fill="#444"/><circle cx="108" cy="41" r=".9" fill="#444"/>
+      <path d="M95 52 q11 6 22 0 q-3 6 -11 6 q-8 0 -11 -6 z" fill="#e7a3a8"/>
+      <circle cx="98" cy="49" r=".7" fill="#8a8580"/><circle cx="100" cy="51" r=".7" fill="#8a8580"/><circle cx="114" cy="49" r=".7" fill="#8a8580"/>
+      <path d="M86 42 Q89 54 96 59 Q104 62 112 58" stroke="#4a2e1e" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <path d="M95 59 q-3 9 0 17" stroke="#4a2e1e" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${mutze ? '<path d="M90 21 L114 15 L120 -5 Z" fill="#c62828"/><circle cx="120" cy="-5" r="3.6" fill="#fff"/><rect x="88" y="17" width="28" height="5" rx="2.5" fill="#fff" transform="rotate(-12 102 19)"/>' : ""}
     </svg>`;
   },
   mopsLiegt(mutze) {
     return `<svg viewBox="0 0 130 60">
-      <ellipse cx="58" cy="42" rx="42" ry="16" fill="#d6b083"/>
-      <path d="M30 40 C20 40 20 28 28 28 C34 28 33 36 28 35" stroke="#d6b083" stroke-width="6" fill="none" stroke-linecap="round"/>
-      <rect x="84" y="48" width="26" height="9" rx="4.5" fill="#c9a375"/>
-      <circle cx="100" cy="34" r="18" fill="#d6b083"/>
-      <path d="M86 20 q-7 2 -8 12 q7 -2 10 -7 z M112 18 q7 3 7 12 q-7 -3 -10 -8 z" fill="#2a1d14"/>
-      <path d="M92 22 q8 -3 16 0" stroke="#a9845a" stroke-width="1.6" fill="none"/>
-      <ellipse cx="106" cy="41" rx="12" ry="9" fill="#2a1d14"/>
-      <path d="M93 32 q3 2 6 0 M104 31 q3 2 6 0" stroke="#1a1208" stroke-width="1.6" fill="none"/>
-      ${mutze ? '<path d="M88 20 L110 15 L116 -2 Z" fill="#c62828"/><circle cx="116" cy="-2" r="3.2" fill="#fff"/>' : ""}
+      <ellipse cx="58" cy="42" rx="42" ry="16" fill="#f4f1ec"/>
+      <path d="M18 42 C18 30 40 26 66 28 C78 29 80 36 74 40 C58 44 36 46 18 42 Z" fill="#6b625a"/>
+      <path d="M28 31 l3 10 M36 29 l3 12 M44 28 l2 12 M52 28 l2 12 M60 28 l2 11 M68 29 l1 9" stroke="#3a332e" stroke-width="1.5" opacity=".8"/>
+      <ellipse cx="40" cy="38" rx="7" ry="4" fill="#f4f1ec"/>
+      <path d="M22 40 C12 40 12 28 20 28 C26 28 25 36 20 35" stroke="#7d7268" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <rect x="82" y="48" width="28" height="9" rx="4.5" fill="#f8f6f2"/>
+      <circle cx="100" cy="34" r="18" fill="#f4f1ec"/>
+      <path d="M108 17 Q118 18 118 29 Q114 33 110 31 Q107 24 108 17 Z" fill="#2a2420"/>
+      <path d="M86 20 q-9 0 -10 12 q6 -1 9 -7 z" fill="#f4f1ec" stroke="#1e1a18" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M112 16 q9 2 9 13 q-7 -2 -11 -8 z" fill="#1a1614"/>
+      <path d="M90 31 q3 2.5 6 0 M106 30 q3 2.5 6 0" stroke="#2a2420" stroke-width="1.6" fill="none"/>
+      <path d="M88 36 q4 3 8 1 M104 35 q5 2 9 -1" stroke="#b08a6a" stroke-width="1.3" fill="none"/>
+      <ellipse cx="101" cy="43" rx="11" ry="8" fill="#f2dfd9"/>
+      <path d="M98 41 Q103 39 106 42 Q107 47 104 50 Q101 51 101 47 Q100 44 98 41 Z" fill="#1a1716"/>
+      <ellipse cx="101" cy="38.5" rx="5.5" ry="3.8" fill="#111"/>
+      <path d="M92 47 q9 5 18 0 q-3 5 -9 5 q-6 0 -9 -5 z" fill="#e7a3a8"/>
+      <path d="M84 40 Q87 50 94 53" stroke="#4a2e1e" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${mutze ? '<path d="M86 20 L108 15 L114 -3 Z" fill="#c62828"/><circle cx="114" cy="-3" r="3.2" fill="#fff"/>' : ""}
     </svg>`;
   },
   dackel(hut) { // Waldi: lang und niedrig
