@@ -2451,14 +2451,15 @@ if (q.get("musik") && MUSIK_BEISPIELE[q.get("musik")]) { attrappe = MUSIK_BEISPI
 // dazu erscheinen unter der Uhr ein paar Saetze wie aus einem Bilderbuch. Antippen der Tiere zeigt kleine Ueberraschungen.
 // Nachts schlaeft hoechstens Minka am Kamin. Alles mit langsamen Uebergaengen, nichts springt auf.
 const TIER_BILD = {
-  katze(f, mutze) {
-    const dunkel = f === "#2b2622" ? "#000" : "#a85f22";
+  katze(f, mutze, streifen, brust) {
+    const dunkel = streifen || (f === "#2b2622" ? "#000" : "#a85f22");
     return `<svg viewBox="0 0 120 80">
       <path class="schwanz" d="M24 44 C10 40 6 22 14 10" stroke="${f}" stroke-width="7" fill="none" stroke-linecap="round"/>
       <rect class="b1" x="30" y="50" width="8" height="26" rx="4" fill="${f}"/><rect class="b2" x="40" y="50" width="8" height="26" rx="4" fill="${dunkel}" opacity=".9"/>
       <rect class="b2" x="72" y="50" width="8" height="26" rx="4" fill="${f}"/><rect class="b1" x="82" y="50" width="8" height="26" rx="4" fill="${dunkel}" opacity=".9"/>
       <ellipse cx="57" cy="46" rx="36" ry="16" fill="${f}"/>
       <path d="M44 32 q3 10 0 20 M56 31 q3 10 0 22 M68 32 q3 10 0 20" stroke="${dunkel}" stroke-width="3" fill="none" opacity=".55"/>
+      ${brust ? `<ellipse cx="86" cy="45" rx="9" ry="11" fill="${brust}"/>` : ""}
       <path d="M82 24 L84 8 L93 19 Z M97 18 L106 8 L106 25 Z" fill="${f}"/>
       <circle cx="94" cy="31" r="14" fill="${f}"/>
       <circle cx="100" cy="28" r="2.2" fill="#1a1208"/><path d="M106 33 l3 1 -3 1 z" fill="#e8a0a0"/>
@@ -2843,13 +2844,14 @@ async function dackelBesuch() {
 async function katzeJagtMaus() {
   mauslochSetzen();
   const k = kaminRahmen(), f = katzenFarbe(), lochX = k.l + k.w * .085, ostseite = innerWidth + 20;
+  const carlo = Math.random() < .5, wer = carlo ? "Kater Carlo" : "Minka";
   const m = tierMachen("maus", 4, 1.5, TIER_BILD.maus()); m.classList.add("links");
-  const c = tierMachen("katze", 11, 1.5, TIER_BILD.katze(f, festTag() === "weihnacht")); c.classList.add("links");
+  const c = carlo ? tierMachen("katze", 12.5, 1.5, CARLO_BILD()) : tierMachen("katze", 11, 1.5, TIER_BILD.katze(f, festTag() === "weihnacht")); c.classList.add("links");
   tierStellen(m, ostseite, k.boden); tierStellen(c, ostseite + innerWidth * .25, k.boden); await warte(60);
   m.classList.add("da", "geht"); c.classList.add("da", "geht");
   erzaehlen(zufall([
-    ["Huch, da flitzt Pieps, die kleine Maus!", "Und hinterher kommt Minka, die Katze.", "Aber Pieps kennt den Weg nach Hause …"],
-    ["Minka hat Pieps entdeckt.", "Sie schleicht ihr ganz leise hinterher.", "Doch Pieps ist schneller!"]
+    ["Huch, da flitzt Pieps, die kleine Maus!", carlo ? "Und hinterher kommt Kater Carlo." : "Und hinterher kommt Minka, die Katze.", "Aber Pieps kennt den Weg nach Hause …"],
+    [wer + " hat Pieps entdeckt.", (carlo ? "Er" : "Sie") + " schleicht ihr ganz leise hinterher.", "Doch Pieps ist schneller!"]
   ]));
   const weg = ostseite - lochX, dauer = Math.max(16, weg / (innerWidth / 12));
   tierStellen(c, lochX + innerWidth * .05, k.boden, dauer * 1.2);
@@ -2859,10 +2861,10 @@ async function katzeJagtMaus() {
   c.classList.remove("geht");
   await warte(1500);
   erzaehlen(zufall([
-    ["Weg ist sie! Pieps sitzt sicher in ihrem Loch.", "Minka schaut ganz verdutzt.", "Na, dann eben ein anderes Mal."],
-    ["Pieps ist im Mauseloch verschwunden.", "Minka wartet und wartet …", "Dann gibt sie auf und putzt sich lieber."]
+    ["Weg ist sie! Pieps sitzt sicher in ihrem Loch.", wer + " schaut ganz verdutzt.", "Na, dann eben ein anderes Mal."],
+    ["Pieps ist im Mauseloch verschwunden.", wer + " wartet und wartet …", "Dann gibt " + (carlo ? "er" : "sie") + " auf und putzt sich lieber."]
   ]));
-  antippen(c, () => { herzchen(c); erzaehlen(["Minka tut so, als hätte sie gar nicht gejagt."]); });
+  antippen(c, () => { herzchen(c); erzaehlen([wer + " tut so, als hätte " + (carlo ? "er" : "sie") + " gar nicht gejagt."]); });
   await warte(16000);
   // Pieps schaut zum Schluss noch einmal frech heraus, wenn Minka gegangen ist
   c.classList.remove("links"); c.classList.add("geht");
@@ -2876,33 +2878,92 @@ async function katzeJagtMaus() {
 // Wer versteckt sich hinter dem Baum? Erst lugt jemand hervor, dann kommt er heraus oder versteckt sich wieder
 async function versteckBaum() {
   const r = rechtsRahmen(); if (!r) return mopsBesuch();
-  const k = kaminRahmen(), wer = zufall(["mops", "mops", "katze", "maus", "hase"]);
+  const k = kaminRahmen(), wer = zufall(["mops", "mops", "katze", "carlo", "maus", "hase"]);
   if (wer === "hase" && !(jz() === "fruehling" || jz() === "ostern")) return versteckBaum();
-  const bilder = { mops: ["mops hund", 11, 1.41, TIER_BILD.mops(festTag() === "weihnacht")], katze: ["katze", 11, 1.5, TIER_BILD.katze(katzenFarbe(), festTag() === "weihnacht")], maus: ["maus", 4, 1.5, TIER_BILD.maus()], hase: ["hase", 10, 1, TIER_BILD.hase()] };
+  const bilder = { mops: ["mops hund", 11, 1.41, TIER_BILD.mops(festTag() === "weihnacht")], katze: ["katze", 11, 1.5, TIER_BILD.katze(katzenFarbe(), festTag() === "weihnacht")], carlo: ["katze", 12.5, 1.5, CARLO_BILD()], maus: ["maus", 4, 1.5, TIER_BILD.maus()], hase: ["hase", 10, 1, TIER_BILD.hase()] };
   const [art, hv, bzh, html] = bilder[wer];
   const el = hinterDemBaum(art, hv, bzh, html); el.classList.add("links");
   const unten = Math.max(k.boden, innerHeight - r.bottom + innerHeight * .01);
   const versteckt = r.left + r.width * .45, guckt = r.left + r.width * .18 - el.offsetWidth * .45;
   tierStellen(el, versteckt, unten); await warte(60); el.classList.add("da");
-  const name = { mops: "Egon, der Mops", katze: "Minka", maus: "Pieps, die Maus", hase: "Hoppel, der Hase" }[wer];
+  const name = { mops: "Egon, der Mops", katze: "Minka", carlo: "Kater Carlo", maus: "Pieps, die Maus", hase: "Hoppel, der Hase" }[wer];
   const baum = /tanne|baum/.test((aktSzene && aktSzene.rechts) || "") || jz() === "advent" || jz() === "winter" ? "dem Baum" : "den Zweigen";
   erzaehlen([`Nanu, da raschelt etwas hinter ${baum}!`, `Wer schaut denn da hervor? Es ist ${name}.`]);
   await warte(3000);
   await tierStellen(el, guckt, unten, 4);
-  antippen(el, () => { herzchen(el); erzaehlen([`Gefunden! ${name.split(",")[0]} freut sich.`]); });
+  antippen(el, () => { herzchen(el); erzaehlen([`Gefunden! ${name.split(",")[0].replace("Kater ", "")} freut sich.`]); });
   await warte(9000);
   if (wer === "mops" && Math.random() < .6) { // Egon kommt ganz heraus und legt sich an den Kamin
     el.classList.remove("da"); setTimeout(() => el.remove(), 1700);
     return mopsBesuch(guckt);
   }
-  erzaehlen([zufall([`${name.split(",")[0]} versteckt sich wieder. Wir haben dich trotzdem gesehen!`, "Und schwupps, ist er wieder verschwunden.", "Verstecken spielen macht Spaß!"])]);
+  erzaehlen([zufall([`${name.split(",")[0].replace("Kater ", "")} versteckt sich wieder. Wir haben dich trotzdem gesehen!`, "Und schwupps, ist er wieder verschwunden.", "Verstecken spielen macht Spaß!"])]);
   await tierStellen(el, versteckt, unten, 4);
   await tierWeg(el);
 }
 
+// Kater Carlo: grau getigert mit weisser Brust, gemuetlich und ein bisschen stolz
+const CARLO_BILD = () => TIER_BILD.katze("#8d8a86", festTag() === "weihnacht", "#4a4642", "#f2efe9");
+async function carloBesuch() {
+  const k = kaminRahmen(), J = jz(), feuer = aktSzene && aktSzene.feuer;
+  const el = tierMachen("katze", 12.5, 1.5, CARLO_BILD());
+  const ziel = k.l + k.w * (.55 + Math.random() * .15);
+  tierStellen(el, -el.offsetWidth - 20, k.boden); await warte(60);
+  el.classList.add("da", "geht");
+  erzaehlen(zufall([
+    ["Da kommt Kater Carlo, ganz gemächlich.", "Er ist der Größte und Stolzeste im ganzen Haus.", feuer ? "Er setzt sich vor das Feuer und putzt sein Fell." : "Er setzt sich hin und putzt sein Fell."],
+    ["Kater Carlo macht seinen Rundgang.", J === "winter" || J === "advent" ? "Draußen war es ihm heute zu kalt." : "Er hat draußen in der Sonne gelegen.", "Jetzt schaut er, ob alles in Ordnung ist."],
+    ["Schau mal, wer da kommt: Kater Carlo!", "Er streckt sich einmal ganz lang.", "Dann bleibt er ein Weilchen bei uns."]
+  ]));
+  await tierStellen(el, ziel, k.boden, Math.max(14, (ziel + el.offsetWidth) / (innerWidth / 20)));
+  el.classList.remove("geht"); el.classList.add("atmet");
+  antippen(el, () => { el.classList.add("freut"); herzchen(el); erzaehlen([zufall(["Kater Carlo schnurrt laut wie ein kleiner Motor.", "Carlo streicht dir um die Beine.", "Carlo blinzelt dir freundlich zu."])]); setTimeout(() => el.classList.remove("freut"), 4000); });
+  await warte(nachtsJetzt() ? 4 * 60000 : 60000 + Math.random() * 40000);
+  el.classList.remove("atmet"); el.classList.add("geht");
+  await tierStellen(el, innerWidth + 20, k.boden, Math.max(14, (innerWidth - ziel) / (innerWidth / 20)));
+  await tierWeg(el);
+}
+
+// Carlo und Egon sind beste Freunde: Egon legt sich an den Kamin, Carlo kuschelt sich dazu
+async function carloKuscheltEgon() {
+  const k = kaminRahmen(), mutze = festTag() === "weihnacht", feuer = aktSzene && aktSzene.feuer;
+  const hoehe = innerHeight * .08, platz = k.l + k.w * (.42 + Math.random() * .08);
+  // Egon watschelt von rechts herein
+  const e = tierMachen("mops hund", 11, 1.41, TIER_BILD.mops(mutze)); e.classList.add("links");
+  tierStellen(e, innerWidth + 20, k.boden); await warte(60);
+  e.classList.add("da", "geht");
+  erzaehlen(zufall([
+    ["Egon, der Mops, kommt an den Kamin.", "Er legt sich gemütlich hin.", "Aber allein kuschelt es sich nicht so schön …"],
+    ["Schnauf, schnauf … Egon ist müde.", feuer ? "Er legt sich vor das warme Feuer." : "Er legt sich auf sein Lieblingsplätzchen.", "Wer kommt denn da noch?"]
+  ]));
+  await tierStellen(e, platz, k.boden, Math.max(14, (innerWidth - platz) / (innerWidth / 18)));
+  e.classList.remove("geht"); await warte(1500);
+  const el = tierMachen("mops atmet", 8, 2.17, TIER_BILD.mopsLiegt(mutze));
+  tierStellen(el, platz, k.boden); await warte(60);
+  el.classList.add("da"); e.classList.remove("da"); setTimeout(() => e.remove(), 1800);
+  await warte(4000);
+  // Carlo kommt von links und rollt sich dicht an Egon
+  const c = tierMachen("katze", 12.5, 1.5, CARLO_BILD());
+  const neben = platz - hoehe * 2.2 * .72;
+  tierStellen(c, -c.offsetWidth - 20, k.boden); await warte(60);
+  c.classList.add("da", "geht");
+  erzaehlen(["Da kommt Kater Carlo!", "Carlo und Egon sind die allerbesten Freunde.", "Carlo kuschelt sich ganz dicht an Egon."]);
+  await tierStellen(c, neben, k.boden, Math.max(12, (neben + c.offsetWidth) / (innerWidth / 18)));
+  c.classList.remove("geht"); await warte(1200);
+  const cs = tierMachen("katze atmet", 8, 2, TIER_BILD.katzeSchlaeft("#8d8a86", mutze));
+  tierStellen(cs, neben, k.boden); await warte(60);
+  cs.classList.add("da"); c.classList.remove("da"); setTimeout(() => c.remove(), 1800);
+  await warte(2500); herzchen(cs); setTimeout(() => herzchen(el), 900);
+  const zz = document.createElement("div"); zz.className = "zzz"; zz.textContent = "z z z"; el.appendChild(zz);
+  const beide = () => { herzchen(cs); herzchen(el); erzaehlen([zufall(["Carlo schnurrt, Egon schnarcht. Was für ein schönes Paar!", "Zusammen ist es am gemütlichsten.", "Psst, nicht aufwecken. Die beiden träumen."])]); };
+  antippen(el, beide); antippen(cs, beide);
+  await warte(nachtsJetzt() ? 8 * 60000 : 120000 + Math.random() * 60000);
+  tierWeg(cs); await tierWeg(el);
+}
+
 function tierAuswahl() {
-  if (nachtsJetzt()) return Math.random() < .7 ? (Math.random() < .7 ? katzeSchlaf : () => mopsBesuch()) : null;
-  const J = jz(), l = [katzeSchlaf, katzeSchlaf, hundBesuch, katzeWolle, mausGuckt, vogelFenster, mopsBesuch, mopsBesuch, dackelBesuch, katzeJagtMaus, katzeJagtMaus];
+  if (nachtsJetzt()) return Math.random() < .7 ? zufall([katzeSchlaf, katzeSchlaf, () => mopsBesuch(), carloKuscheltEgon]) : null;
+  const J = jz(), l = [katzeSchlaf, katzeSchlaf, hundBesuch, katzeWolle, mausGuckt, vogelFenster, mopsBesuch, mopsBesuch, dackelBesuch, carloBesuch, carloKuscheltEgon, carloKuscheltEgon, katzeJagtMaus, katzeJagtMaus];
   if (rechtsRahmen()) l.push(versteckBaum, versteckBaum);
   if (J === "herbst") l.push(igel, igel);
   if (J === "fruehling" || J === "ostern") l.push(hase, hase);
@@ -2926,9 +2987,9 @@ mauslochSetzen(); window.addEventListener("resize", mauslochSetzen);
 (() => { const b = document.getElementById("baum"); if (!b) return; b.style.pointerEvents = "auto"; b.addEventListener("click", e => { e.stopPropagation(); if (!tierLaeuft) tierStarten(versteckBaum); }); })();
 // Ueberraschung: dreimal schnell auf die Uhrzeit tippen holt Minka herbei
 (() => { let n = 0, t = 0; const z = document.getElementById("zeit"); if (!z) return; z.style.pointerEvents = "auto";
-  z.addEventListener("click", () => { const j = Date.now(); n = j - t < 900 ? n + 1 : 1; t = j; if (n >= 3) { n = 0; tierStarten(zufall([katzeSchlaf, hundBesuch, katzeWolle, () => mopsBesuch(), katzeJagtMaus, versteckBaum])); } }); })();
-// Zum Ausprobieren: ?tier=katze|hund|wolle|maus|vogel|igel|hase|mops|dackel|jagd|baum
-(() => { const w = q.get("tier"); const m = { katze: katzeSchlaf, hund: hundBesuch, wolle: katzeWolle, maus: mausGuckt, vogel: vogelFenster, igel: igel, hase: hase, mops: () => mopsBesuch(), dackel: dackelBesuch, jagd: katzeJagtMaus, baum: versteckBaum }; if (w && m[w]) setTimeout(() => tierStarten(m[w]), 800); })();
+  z.addEventListener("click", () => { const j = Date.now(); n = j - t < 900 ? n + 1 : 1; t = j; if (n >= 3) { n = 0; tierStarten(zufall([katzeSchlaf, hundBesuch, katzeWolle, () => mopsBesuch(), katzeJagtMaus, versteckBaum, carloBesuch, carloKuscheltEgon])); } }); })();
+// Zum Ausprobieren: ?tier=katze|hund|wolle|maus|vogel|igel|hase|mops|dackel|jagd|baum|carlo|kuscheln
+(() => { const w = q.get("tier"); const m = { katze: katzeSchlaf, hund: hundBesuch, wolle: katzeWolle, maus: mausGuckt, vogel: vogelFenster, igel: igel, hase: hase, mops: () => mopsBesuch(), dackel: dackelBesuch, jagd: katzeJagtMaus, baum: versteckBaum, carlo: carloBesuch, kuscheln: carloKuscheltEgon }; if (w && m[w]) setTimeout(() => tierStarten(m[w]), 800); })();
 </script>
 </body>
 </html>
