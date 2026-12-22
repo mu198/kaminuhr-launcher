@@ -1749,7 +1749,12 @@ function teilArtBestimmen() {
   if (a === "niesel") return "niesel";
   if (s.wetter === "sommer") return hell < 0.35 ? "gluehwurm" : "keins";
   if (s.wetter === "falter") return hell < 0.35 ? "gluehwurm" : "falter";
-  if (s.wetter === "schnee") return (a && a !== "bedeckt" && s.id !== "advent") ? "flocken" : "schnee";
+  // Echtes Wetter bekannt: im Fenster nur das zeigen, was draussen wirklich ist (kein Schneetreiben bei +6 Grad)
+  if (a) {
+    if (s.wetter === "schnee") return (wetter.temp != null && wetter.temp <= 1 && (a === "bedeckt" || a === "wolkig" || a === "nebel")) ? "flocken" : "keins";
+    if (s.wetter === "regen") return "keins";
+  }
+  if (s.wetter === "schnee") return s.id !== "advent" ? "flocken" : "schnee";
   return s.wetter;
 }
 function neuesTeil(oben) {
