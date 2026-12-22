@@ -568,7 +568,7 @@ public class Start extends MainActivity {
         CheckBox tp = schalter("Tagesplan unter der Uhr (zeigt den nächsten Termin)", "plan");
         l.addView(tp);
         LinearLayout tb = new LinearLayout(this); tb.setOrientation(LinearLayout.VERTICAL); tb.setPadding(dp(32), 0, 0, dp(8));
-        tb.addView(text("Eine Zeile je Termin, zum Beispiel „12:00 Mittagessen“. Gilt jeden Tag."));
+        tb.addView(text("Eine Zeile je Termin mit Uhrzeit, zum Beispiel „ab 12:00 Mittagessen“. Nur an bestimmten Tagen: „Mo-Fr 10:00 Beschäftigungsrunde“ oder „Samstag 15 Uhr Kaffee“."));
         EditText plan = feld(prefs.getString("planText", ""), "08:00 Frühstück\n12:00 Mittagessen\n15:00 Kaffee und Kuchen\n16:00 Singkreis", true);
         plan.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence a, int b, int c, int d) { }

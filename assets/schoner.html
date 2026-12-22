@@ -2306,7 +2306,21 @@ function planZeigen(text) {
   const el = document.getElementById("plan"); if (!el) return;
   const jetzt = new Date(), min = jetzt.getHours() * 60 + jetzt.getMinutes();
   // nachsichtig lesen: „12:00 Mittagessen“, „12.00 Uhr - Mittagessen“, „12 Uhr Mittagessen“, „9h Frühstück“
-  const t = String(text || "").split(/\r?\n/).map(z => { z = z.trim();
+  // Wochentage vorne oder hinten: „Mo-Fr 10:00 …“, „Montag - Freitag 10 Uhr …“, „Samstag: …“, „werktags …“, „am Wochenende …“
+  const TAGE = ["so", "mo", "di", "mi", "do", "fr", "sa"], heute = jetzt.getDay();
+  const TAGRE = "(?:sonntags?|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonnabends?|so|mo|di|mi|do|fr|sa)\\.?";
+  const tagNr = w => { w = w.toLowerCase(); return w.startsWith("sonna") ? 6 : TAGE.indexOf(w.slice(0, 2)); };
+  const tageLesen = z => { // gibt [restzeile, gilt heute?] zurück
+    let m = z.match(new RegExp("^(?:am\\s+|jeden\\s+)?(" + TAGRE + ")\\s*(?:-|–|bis)\\s*(" + TAGRE + ")\\s*[:,]?\\s+", "i"));
+    if (m) { const a = tagNr(m[1]), e = tagNr(m[2]); return [z.slice(m[0].length), a <= e ? heute >= a && heute <= e : heute >= a || heute <= e]; }
+    m = z.match(new RegExp("^(?:am\\s+|jeden\\s+)?((?:" + TAGRE + ")(?:\\s*(?:,|und|u\\.|\\+|/)\\s*(?:" + TAGRE + "))*)\\s*[:,]?\\s+(?=\\S)", "i"));
+    if (m && !/^\d/.test(m[1])) { const liste = m[1].split(/\s*(?:,|und|u\.|\+|\/)\s*/i).map(w => tagNr(w.replace(/\.$/, ""))); return [z.slice(m[0].length), liste.includes(heute)]; }
+    m = z.match(/^(?:am\s+)?(werktags|wochentags|wochenende|am\s+wochenende|täglich|jeden\s+tag)\s*[:,]?\s+/i);
+    if (m) { const w = m[1].toLowerCase(); return [z.slice(m[0].length), w.includes("wochenende") ? heute === 0 || heute === 6 : w.startsWith("werk") || w.startsWith("woch") ? heute >= 1 && heute <= 5 : true]; }
+    return [z, true];
+  };
+  const t = String(text || "").split(/\r?\n/).map(z => { let gilt; [z, gilt] = tageLesen(z.trim()); if (!gilt) return null;
+      z = z.replace(/^(?:ab|um|gegen|so\s+um|ca\.?|circa|etwa|ungefähr)\s+(?:ca\.?\s+|etwa\s+)?(?=\d)/i, ""); // „ab 08:30 Frühstück“
       const v = z.match(/^(\d{1,2})(?:\s*[:.,h]\s*(\d{2}))?\s*(?:Uhr|h)?\s*[-–:,]?\s*(\S.*)$/i); if (v) return v;
       const h = z.match(/^(\S.*?)\s*[-–:,]?\s+(?:um\s+)?(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:Uhr|h)$/i); // „Mittagessen 12 Uhr“
       return h ? [h[0], h[2], h[3], h[1]] : null; }).filter(m => m && +m[1] < 24 && (!m[2] || +m[2] < 60))
