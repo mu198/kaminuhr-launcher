@@ -2735,7 +2735,7 @@ async function hase() {
   await tierWeg(el);
 }
 
-// ---- Mehr Tiere: Otto der Mops, Waldi der Dackel, Minka jagt Pieps, Verstecken hinter dem Baum ----
+// ---- Mehr Tiere: Egon der Mops, Waldi der Dackel, Minka jagt Pieps, Verstecken hinter dem Baum ----
 Object.assign(TIER_BILD, {
   mops(mutze) { // kleiner, runder Mops: hell mit schwarzer Maske, Ringelschwanz, Falten auf der Stirn
     return `<svg viewBox="0 0 130 92">
@@ -2794,7 +2794,7 @@ function hinterDemBaum(art, hoeheVh, bzh, html) { // Tier HINTER den Baum stelle
   b.parentNode.insertBefore(el, b); el.style.zIndex = "0"; return el;
 }
 
-// Otto, der Mops, watschelt herein und schnarcht am Feuer
+// Egon, der Mops, watschelt herein und schnarcht am Feuer
 async function mopsBesuch(vonBaum) {
   const k = kaminRahmen(), mutze = festTag() === "weihnacht", J = jz(), feuer = aktSzene && aktSzene.feuer;
   const el = tierMachen("mops hund", 11, 1.41, TIER_BILD.mops(mutze));
@@ -2803,19 +2803,19 @@ async function mopsBesuch(vonBaum) {
   tierStellen(el, vonBaum != null ? vonBaum : innerWidth + 20, k.boden); await warte(60);
   el.classList.add("da", "geht");
   erzaehlen(zufall([
-    ["Da watschelt Otto herein, der kleine Mops.", "Er schnauft ein bisschen, denn seine Beine sind kurz.", feuer ? "Am Kamin ist es schön warm, findet Otto." : "Er sucht sich ein gemütliches Plätzchen."],
-    ["Schnauf, schnauf … wer kommt denn da?", "Es ist Otto, der Mops, mit seinem Ringelschwanz.", "Er legt sich hin und macht die Augen zu."],
-    ["Otto, der Mops, hat heute schon viel erlebt.", J === "winter" || J === "advent" ? "Im Schnee hat er sich kalte Pfoten geholt." : "Er war mit im Garten und hat an allen Blumen geschnuppert.", "Jetzt braucht er ein kleines Schläfchen."]
+    ["Da watschelt Egon herein, der kleine Mops.", "Er schnauft ein bisschen, denn seine Beine sind kurz.", feuer ? "Am Kamin ist es schön warm, findet Egon." : "Er sucht sich ein gemütliches Plätzchen."],
+    ["Schnauf, schnauf … wer kommt denn da?", "Es ist Egon, der Mops, mit seinem Ringelschwanz.", "Er legt sich hin und macht die Augen zu."],
+    ["Egon, der Mops, hat heute schon viel erlebt.", J === "winter" || J === "advent" ? "Im Schnee hat er sich kalte Pfoten geholt." : "Er war mit im Garten und hat an allen Blumen geschnuppert.", "Jetzt braucht er ein kleines Schläfchen."]
   ]));
   await tierStellen(el, ziel, k.boden, Math.max(14, (Math.abs((vonBaum != null ? vonBaum : innerWidth) - ziel)) / (innerWidth / 18)));
   el.classList.remove("geht");
-  antippen(el, () => { el.classList.add("freut"); herzchen(el); erzaehlen([zufall(["Otto grunzt zufrieden.", "Otto legt den Kopf schief und schaut ganz lieb.", "Otto mag es, wenn man ihn anschaut."])]); setTimeout(() => el.classList.remove("freut"), 4000); });
+  antippen(el, () => { el.classList.add("freut"); herzchen(el); erzaehlen([zufall(["Egon grunzt zufrieden.", "Egon legt den Kopf schief und schaut ganz lieb.", "Egon mag es, wenn man ihn anschaut."])]); setTimeout(() => el.classList.remove("freut"), 4000); });
   await warte(7000);
   const s = tierMachen("mops atmet", 8, 2.17, TIER_BILD.mopsLiegt(mutze));
   s.innerHTML += '<div class="zzz">chrr … z z z</div>';
   tierStellen(s, ziel, k.boden); await warte(60);
   s.classList.add("da"); el.classList.remove("da"); setTimeout(() => el.remove(), 1800);
-  antippen(s, () => { herzchen(s); erzaehlen([zufall(["Otto schnarcht ganz leise. Chrr … chrr …", "Otto träumt bestimmt von einem Leckerli.", "Otto blinzelt kurz und schnarcht weiter."])]); });
+  antippen(s, () => { herzchen(s); erzaehlen([zufall(["Egon schnarcht ganz leise. Chrr … chrr …", "Egon träumt bestimmt von einem Leckerli.", "Egon blinzelt kurz und schnarcht weiter."])]); });
   await warte(nachtsJetzt() ? 6 * 60000 : 90000 + Math.random() * 60000);
   await tierWeg(s);
 }
@@ -2884,14 +2884,14 @@ async function versteckBaum() {
   const unten = Math.max(k.boden, innerHeight - r.bottom + innerHeight * .01);
   const versteckt = r.left + r.width * .45, guckt = r.left + r.width * .18 - el.offsetWidth * .45;
   tierStellen(el, versteckt, unten); await warte(60); el.classList.add("da");
-  const name = { mops: "Otto, der Mops", katze: "Minka", maus: "Pieps, die Maus", hase: "Hoppel, der Hase" }[wer];
+  const name = { mops: "Egon, der Mops", katze: "Minka", maus: "Pieps, die Maus", hase: "Hoppel, der Hase" }[wer];
   const baum = /tanne|baum/.test((aktSzene && aktSzene.rechts) || "") || jz() === "advent" || jz() === "winter" ? "dem Baum" : "den Zweigen";
   erzaehlen([`Nanu, da raschelt etwas hinter ${baum}!`, `Wer schaut denn da hervor? Es ist ${name}.`]);
   await warte(3000);
   await tierStellen(el, guckt, unten, 4);
   antippen(el, () => { herzchen(el); erzaehlen([`Gefunden! ${name.split(",")[0]} freut sich.`]); });
   await warte(9000);
-  if (wer === "mops" && Math.random() < .6) { // Otto kommt ganz heraus und legt sich an den Kamin
+  if (wer === "mops" && Math.random() < .6) { // Egon kommt ganz heraus und legt sich an den Kamin
     el.classList.remove("da"); setTimeout(() => el.remove(), 1700);
     return mopsBesuch(guckt);
   }

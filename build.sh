@@ -5,7 +5,7 @@
 # Umgebung:  ANDROID_SDK  (Standard: $ANDROID_HOME oder ~/Android/Sdk)
 #            KEYSTORE, KEYSTORE_PASS_FILE, KEY_ALIAS  (eigener Schluessel zum Signieren; ohne KEYSTORE wird ein Debug-Schluessel erzeugt)
 set -euo pipefail
-VC=20; VN=1.3; PKG=de.mu1989.kaminuhr.launcher; NAME="Kaminuhr Launcher"
+VC=21; VN=1.3.1; PKG=de.mu1989.kaminuhr.launcher; NAME="Kaminuhr Launcher"
 SDK=${ANDROID_SDK:-${ANDROID_HOME:-$HOME/Android/Sdk}}; BT=$SDK/build-tools/36.0.0; JAR=$SDK/platforms/android-36/android.jar
 D8=$SDK/cmdline-tools/latest/bin/d8; [ -x "$D8" ] || D8=$BT/d8
 cd "$(dirname "$0")"; O=out; rm -rf $O; mkdir -p $O/gen $O/classes $O/dex $O/res $O/assets
