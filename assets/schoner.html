@@ -54,6 +54,9 @@
   body.radioSchmal #radioWidget .rwText { flex: 1 1 calc(100% - 60px); }
   body.radioSchmal #radioWidget #rwWahl { flex: 1; }
   body.start.radioSchmal #musik { flex-wrap: wrap; row-gap: 8px; }
+  /* Leisten ausgeblendet (Launcher, nach 1 Minute ohne Beruehrung): Radio-Steuerung sanft weg, Uhr und Schrift bleiben */
+  body.start #radioWidget, body.start #musik { transition: opacity 1.6s ease; }
+  body.start.leistenWeg #radioWidget, body.start.leistenWeg #musik { opacity: 0 !important; pointer-events: none !important; }
   body.start.radioSchmal #musik .mText { flex: 1 1 calc(100% - 11vh); min-width: 0; }
   body.start.radioSchmal #musik .mTasten { width: 100%; justify-content: space-between; }
   #radioWidget .rwSymbol { width: 48px; height: 48px; border-radius: 12px; background: #c0601a; display: grid; place-items: center; flex: none; font-weight: 700; }
@@ -170,7 +173,8 @@
     .uhr .zeit { font-size: min(12vh, 22vw); }
     .temp { top: 1.5vh; } .temp .grad { font-size: 4.5vh; } .temp .lage { font-size: 1.8vh; }
     body.musikAn #radioKnopf { bottom: auto; top: 1.5vh; left: 4vw; width: auto; flex-direction: row; padding: 1vh 1.6vh; }
-    body:not(.draussen) .temp { left: 4vw; top: 2vh; }
+    body:not(.draussen) .temp { left: 4vw; top: 1.5vh; display: flex; align-items: baseline; gap: 1.4vh; }
+    body:not(.draussen) .temp .grad { font-size: 4.5vh; }  /* Wetter in einer Zeile, damit es die Uhrzeit nicht ueberdeckt */
   }
   /* ---- Tiere und kleine Geschichten: ruhig, selten, nie erschreckend ---- */
   #tiere { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
@@ -1489,11 +1493,13 @@ function hintergrundMalen() {
     c.fillStyle = `rgba(255,250,225,${(1 - trueb).toFixed(2)})`; c.beginPath(); c.arc(sx0, sy0, sr, 0, 7); c.fill();
   } else if (hell < 0.4 && trueb < 0.75) {
     const mx = w * 0.74, my = h * 0.2, mr = Math.min(w, h) * (halloween ? 0.15 : 0.09);
+    c.save(); if (art === "nebel" || art === "bedeckt" || art === "schnee") c.globalAlpha = 0.3; // im Nebel nur ein blasser Schein
     const mg = c.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4);
     mg.addColorStop(0, halloween ? "rgba(255,190,90,0.35)" : "rgba(220,230,255,0.28)"); mg.addColorStop(1, "rgba(220,230,255,0)");
     c.fillStyle = mg; c.fillRect(0, 0, w, h);
     c.fillStyle = halloween ? "#ffcf7a" : "#f3f0dc"; c.beginPath(); c.arc(mx, my, mr, 0, 7); c.fill();
     c.fillStyle = "rgba(160,140,110,0.3)"; c.beginPath(); c.arc(mx - mr * 0.3, my + mr * 0.2, mr * 0.22, 0, 7); c.arc(mx + mr * 0.35, my - mr * 0.3, mr * 0.14, 0, 7); c.fill();
+    c.restore();
   }
   const dunkel = 1 - hell * 0.85;
   if (document.body.classList.contains("draussen")) {
@@ -1761,7 +1767,7 @@ function teilArtBestimmen() {
   if (s.wetter === "falter") return hell < 0.35 ? "gluehwurm" : "falter";
   // Echtes Wetter bekannt: im Fenster nur das zeigen, was draussen wirklich ist (kein Schneetreiben bei +6 Grad)
   if (a) {
-    if (s.wetter === "schnee") return (wetter.temp != null && wetter.temp <= 1 && (a === "bedeckt" || a === "wolkig" || a === "nebel")) ? "flocken" : "keins";
+    if (s.wetter === "schnee") return "keins"; // Schnee nur, wenn wirklich Schneefall gemeldet ist
     if (s.wetter === "regen") return "keins";
   }
   if (s.wetter === "schnee") return s.id !== "advent" ? "flocken" : "schnee";

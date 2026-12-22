@@ -229,7 +229,7 @@ public class Start extends MainActivity {
         if (prefs.getBoolean("fotos", false)) haupt.postDelayed(fotoStart, prefs.getInt("fotoMin", 5) * 60000L);
     }
 
-    @Override protected void onPause() { vorne = false; haupt.removeCallbacks(fotoStart); if (fotos != null) fotos.beenden(); super.onPause(); }
+    @Override protected void onPause() { vorne = false; haupt.removeCallbacks(fotoStart); haupt.removeCallbacks(leistenAus); if (fotos != null) fotos.beenden(); super.onPause(); }
 
     private void vollbildSetzen(boolean an) {
         unten.setVisibility(an ? View.GONE : View.VISIBLE);
@@ -532,6 +532,14 @@ public class Start extends MainActivity {
     private void extrasEinstellungen(LinearLayout l) {
         l.addView(ueberschrift("Extras (jedes einzeln abschaltbar)"));
 
+        // Leisten ausblenden, damit Kamin und Tiere frei stehen
+        CheckBox ab = schalter("App-Leiste und Radio nach 1 Minute ohne Berührung ausblenden", "ausblenden");
+        ab.setChecked(prefs.getBoolean("ausblenden", true));
+        ab.setOnCheckedChangeListener((b, an) -> { prefs.edit().putBoolean("ausblenden", an).apply(); leistenZeigen(); });
+        l.addView(ab);
+        TextView abt = text("Die Uhr und die Schrift bleiben stehen. Die erste Berührung holt die Leisten nur zurück und startet nichts. Das Radio spielt weiter.");
+        abt.setPadding(dp(32), 0, 0, dp(8)); abt.setAlpha(.75f); l.addView(abt);
+
         // Familien-Fotoschau
         CheckBox fs = schalter("Fotoschau, wenn niemand den Bildschirm benutzt", "fotos");
         l.addView(fs);
@@ -769,8 +777,33 @@ public class Start extends MainActivity {
     private boolean offen(View v) { return v != null && v.getVisibility() == View.VISIBLE; }
 
     // ---------- Systemtasten ----------
+    // ---- Leisten ausblenden: nach RUHE ohne Beruehrung verschwinden App-Leiste, Radio und „Personal“ sanft ----
+    static final long RUHE = 60000L;
+    private boolean leistenWeg = false, beruehrungSchlucken = false;
+    private final Runnable leistenAus = () -> leistenAusJetzt();
+    private void leistenAusJetzt() {
+        if (!prefs.getBoolean("ausblenden", true) || !vorne) return;
+        if (offen(seite2) || offen(pin) || offen(einst)) { haupt.postDelayed(leistenAus, RUHE); return; }
+        leistenWeg = true;
+        for (View v : new View[] { unten, personal }) if (v != null) v.animate().alpha(0f).setDuration(1600).start();
+        if (web != null) web.evaluateJavascript("try{document.body.classList.add('leistenWeg')}catch(e){}", null);
+    }
+    private void leistenZeigen() {
+        haupt.removeCallbacks(leistenAus);
+        if (leistenWeg) {
+            leistenWeg = false;
+            for (View v : new View[] { unten, personal }) if (v != null) v.animate().alpha(1f).setDuration(500).start();
+            if (web != null) web.evaluateJavascript("try{document.body.classList.remove('leistenWeg')}catch(e){}", null);
+        }
+        if (prefs.getBoolean("ausblenden", true)) haupt.postDelayed(leistenAus, RUHE);
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         fotoWecker();
+        // sind die Leisten ausgeblendet, holt die erste Beruehrung sie nur zurueck und loest nichts dahinter aus
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) { beruehrungSchlucken = leistenWeg && !(fotos != null && fotos.laeuft()); leistenZeigen(); }
+        if (beruehrungSchlucken) { if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) beruehrungSchlucken = false; return true; }
         // eine Beruehrung beendet die Fotoschau und loest sonst nichts aus
         if (fotos != null && fotos.laeuft()) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) fotos.beenden(); return true; }
         if (offen(seite2)) { haupt.removeCallbacks(seite2Zu); haupt.postDelayed(seite2Zu, SEITE2_ZU); }
@@ -789,7 +822,7 @@ public class Start extends MainActivity {
         if (web != null) web.evaluateJavascript("try{allesZu()}catch(e){}", null);
     }
 
-    @Override protected void onResume() { super.onResume(); vorne = true; abgleichen(); if (!offen(einst)) kachelnBauen(); fotoWecker(); }
+    @Override protected void onResume() { super.onResume(); vorne = true; abgleichen(); if (!offen(einst)) kachelnBauen(); fotoWecker(); leistenZeigen(); }
 
     @Override protected void onDestroy() { try { unregisterReceiver(paketeAenderung); } catch (Exception e) { } haupt.removeCallbacksAndMessages(null); super.onDestroy(); }
 
