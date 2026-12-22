@@ -206,6 +206,11 @@
   .uhr .geschichte.da { opacity: .95; }
   /* waehrend einer Geschichte ersetzt sie die Spruchzeilen, damit nichts in den Kamin ragt */
   body.erzaehlt .uhr .k100, body.erzaehlt .uhr #regel { display: none; }
+  .tier .pfote, .tier .kopf { transform-box: fill-box; }
+  .tier.putzt .pfote { transform-origin: 50% 100%; animation: tpfote 1.4s ease-in-out infinite alternate; }
+  .tier.putzt .kopf { transform-origin: 30% 90%; animation: tkopf 1.4s ease-in-out infinite alternate; }
+  @keyframes tpfote { from { transform: rotate(-4deg) translateY(2%) } to { transform: rotate(14deg) translateY(-6%) } }
+  @keyframes tkopf { from { transform: rotate(0deg) } to { transform: rotate(9deg) } }
   @keyframes tdrehen { to { transform: rotate(360deg) } }
 </style>
 </head>
@@ -2816,6 +2821,27 @@ Object.assign(TIER_BILD, {
       ${mutze ? '<path d="M86 20 L108 15 L114 -3 Z" fill="#c62828"/><circle cx="114" cy="-3" r="3.2" fill="#fff"/>' : ""}
     </svg>`;
   },
+  katzeSitzt(f, streifen, brust, mutze) { // sitzend, putzt sich mit der Pfote (Kater Carlo)
+    const d = streifen || "#5e5246", b = brust || f;
+    return `<svg viewBox="0 0 80 90">
+      <path d="M24 86 C4 88 2 72 14 70" stroke="${f}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="34" cy="62" rx="20" ry="24" fill="${f}"/>
+      <ellipse cx="28" cy="76" rx="17" ry="11" fill="${f}"/>
+      <path d="M20 48 q5 4 4 12 M26 42 q5 5 4 14 M18 62 q6 3 6 10" stroke="${d}" stroke-width="3" fill="none" opacity=".6"/>
+      <ellipse cx="46" cy="58" rx="9" ry="14" fill="${b}"/>
+      <rect x="42" y="62" width="8" height="25" rx="4" fill="${f}"/><ellipse cx="47" cy="86" rx="6" ry="3" fill="${b}"/>
+      <g class="pfote"><rect x="49" y="40" width="8" height="26" rx="4" fill="${f}"/><ellipse cx="53" cy="41" rx="5" ry="4" fill="${b}"/></g>
+      <g class="kopf">
+        <path d="M42 22 L44 6 L52 16 Z M58 15 L66 6 L66 23 Z" fill="${f}"/><path d="M45 18 L46 10 L50 15 Z" fill="#e8a8a8" opacity=".6"/>
+        <circle cx="55" cy="28" r="14" fill="${f}"/>
+        <ellipse cx="60" cy="33" rx="7" ry="5" fill="${b}"/>
+        <path d="M54 25 q3 2 6 0" stroke="#1a1208" stroke-width="1.6" fill="none"/>
+        <path d="M65 30 l3 1 -3 1 z" fill="#e8a0a0"/><path d="M62 36 q2 3 4 0" fill="#e88a9a"/>
+        <path d="M48 22 q4 -3 7 -2 M50 19 q4 -2 7 0" stroke="${d}" stroke-width="2" fill="none" opacity=".6"/>
+        ${mutze ? '<path d="M42 16 L64 11 L70 -6 Z" fill="#c62828"/><circle cx="70" cy="-6" r="3.4" fill="#fff"/>' : ""}
+      </g>
+    </svg>`;
+  },
   dackel(hut) { // Waldi: lang und niedrig
     return `<svg viewBox="0 0 160 70">
       <path class="schwanz" d="M22 34 C12 30 8 22 6 14" stroke="#8a4a22" stroke-width="5" fill="none" stroke-linecap="round"/>
@@ -2950,7 +2976,8 @@ async function versteckBaum() {
 }
 
 // Kater Carlo: grau getigert mit weisser Brust, gemuetlich und ein bisschen stolz
-const CARLO_BILD = () => TIER_BILD.katze("#8d8a86", festTag() === "weihnacht", "#4a4642", "#f2efe9");
+const CARLO_FELL = "#a3988b", CARLO_STREIFEN = "#5e5246", CARLO_BRUST = "#f4efe6"; // warmes Grau, damit er auf keinem Bildschirm blau wirkt
+const CARLO_BILD = () => TIER_BILD.katze(CARLO_FELL, festTag() === "weihnacht", CARLO_STREIFEN, CARLO_BRUST);
 async function carloBesuch() {
   const k = kaminRahmen(), J = jz(), feuer = aktSzene && aktSzene.feuer;
   const el = tierMachen("katze", 12.5, 1.5, CARLO_BILD());
@@ -2963,10 +2990,18 @@ async function carloBesuch() {
     ["Schau mal, wer da kommt: Kater Carlo!", "Er streckt sich einmal ganz lang.", "Dann bleibt er ein Weilchen bei uns."]
   ]));
   await tierStellen(el, ziel, k.boden, Math.max(14, (ziel + el.offsetWidth) / (innerWidth / 20)));
-  el.classList.remove("geht"); el.classList.add("atmet");
+  el.classList.remove("geht"); await warte(1200);
+  // hinsetzen und putzen: sanft auf die sitzende Haltung ueberblenden
+  const sitz = tierMachen("katze putzt", 13, 80 / 90, TIER_BILD.katzeSitzt(CARLO_FELL, CARLO_STREIFEN, CARLO_BRUST, festTag() === "weihnacht"));
+  const sx = ziel + el.offsetWidth - sitz.offsetWidth * 1.05;
+  tierStellen(sitz, sx, k.boden); await warte(60);
+  sitz.classList.add("da"); el.classList.remove("da");
+  const putzen = setInterval(() => sitz.classList.toggle("putzt"), 9000);
+  antippen(sitz, () => { herzchen(sitz); erzaehlen([zufall(["Kater Carlo schnurrt laut wie ein kleiner Motor.", "Carlo putzt sich hinter den Ohren.", "Carlo blinzelt dir freundlich zu."])]); });
+  try { await warte(nachtsJetzt() ? 4 * 60000 : 60000 + Math.random() * 40000); } finally { clearInterval(putzen); }
+  el.classList.add("da"); sitz.classList.remove("da"); setTimeout(() => sitz.remove(), 1800); await warte(1700);
   antippen(el, () => { el.classList.add("freut"); herzchen(el); erzaehlen([zufall(["Kater Carlo schnurrt laut wie ein kleiner Motor.", "Carlo streicht dir um die Beine.", "Carlo blinzelt dir freundlich zu."])]); setTimeout(() => el.classList.remove("freut"), 4000); });
-  await warte(nachtsJetzt() ? 4 * 60000 : 60000 + Math.random() * 40000);
-  el.classList.remove("atmet"); el.classList.add("geht");
+  el.classList.add("geht");
   await tierStellen(el, innerWidth + 20, k.boden, Math.max(14, (innerWidth - ziel) / (innerWidth / 20)));
   await tierWeg(el);
 }
@@ -2997,7 +3032,7 @@ async function carloKuscheltEgon() {
   erzaehlen(["Da kommt Kater Carlo!", "Carlo und Egon sind die allerbesten Freunde.", "Carlo kuschelt sich ganz dicht an Egon."]);
   await tierStellen(c, neben, k.boden, Math.max(12, (neben + c.offsetWidth) / (innerWidth / 18)));
   c.classList.remove("geht"); await warte(1200);
-  const cs = tierMachen("katze atmet", 8, 2, TIER_BILD.katzeSchlaeft("#8d8a86", mutze));
+  const cs = tierMachen("katze atmet", 8, 2, TIER_BILD.katzeSchlaeft(CARLO_FELL, mutze));
   tierStellen(cs, neben, k.boden); await warte(60);
   cs.classList.add("da"); c.classList.remove("da"); setTimeout(() => c.remove(), 1800);
   await warte(2500); herzchen(cs); setTimeout(() => herzchen(el), 900);
