@@ -53,6 +53,13 @@
   body.radioSchmal:not(.musikAn) #radioWidget { flex-wrap: wrap; row-gap: 8px; }
   body.radioSchmal #radioWidget .rwText { flex: 1 1 calc(100% - 60px); }
   body.radioSchmal #radioWidget #rwWahl { flex: 1; }
+  body.radioSchmal #radioWidget .rwText span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.radioKlein #radioWidget { padding: 6px 8px !important; gap: 6px !important; row-gap: 5px !important; bottom: 6px !important; }
+  body.radioKlein #radioWidget .rwSymbol { width: 34px; height: 34px; border-radius: 9px; } body.radioKlein #radioWidget .rwSymbol svg { width: 22px; height: 22px; }
+  body.radioKlein #radioWidget button { min-width: 38px; height: 38px; padding: 0 10px; font-size: 14px; } body.radioKlein #radioWidget button svg { width: 20px; height: 20px; }
+  body.radioKlein #radioWidget .rwText b { font-size: 15px; } body.radioKlein #radioWidget .rwText span { font-size: 12px; }
+  /* niedriger Bildschirm (Handy quer): Spruchzeilen weglassen, damit nichts in den Adventskranz laeuft */
+  @media (max-height: 480px) { body.start .uhr .k100, body.start .uhr #regel { display: none; } }
   body.start.radioSchmal #musik { flex-wrap: wrap; row-gap: 8px; }
   /* Leisten ausgeblendet (Launcher, nach 1 Minute ohne Beruehrung): Radio-Steuerung sanft weg, Uhr und Schrift bleiben */
   body.start #radioWidget, body.start #musik { transition: opacity 1.6s ease; }
@@ -609,7 +616,8 @@ function helligkeit(d) {
   const { auf, unter } = sonnenZeiten(d);
   const h = d.getHours() + d.getMinutes() / 60;
   const s = v => Math.max(0, Math.min(1, v));
-  return Math.min(s((h - auf + 0.6) / 1.2), s((unter + 0.6 - h) / 1.2));
+  // Daemmerung: etwa 50 Minuten vor Untergang wird es golden, gut 30 Minuten danach ist es dunkel (morgens umgekehrt)
+  return Math.min(s((h - auf + 0.55) / 1.4), s((unter + 0.55 - h) / 1.4));
 }
 
 // ================= Wetter (Open-Meteo, ohne Schluessel) =================
@@ -2320,9 +2328,13 @@ function radioAnKamin() {
   const rand = 24, frei = Math.round(r.left) - rand - 14;
   const st = document.documentElement.style;
   // bei wenig Platz zweizeilig: oben Sender, darunter die Knoepfe
-  document.body.classList.toggle("radioSchmal", frei >= 270 && frei < 560);
-  if (frei >= 270) { st.setProperty("--kaminL", rand + "px"); st.setProperty("--kaminW", frei + "px"); }
-  else { st.setProperty("--kaminL", Math.round(r.left) + "px"); st.setProperty("--kaminW", Math.round(r.width) + "px"); }
+  let L, W;
+  if (frei >= 270) { L = rand; W = frei; } else { L = Math.round(r.left); W = Math.round(r.width); }
+  const klein = innerHeight < 480; // Handy im Querformat: zweizeilig, kleinere Knoepfe, nicht schmaler als die Knoepfe
+  if (klein && W < 300) { L = Math.max(8, Math.round(r.left + r.width / 2 - 150)); W = Math.min(300, innerWidth - 16); }
+  document.body.classList.toggle("radioSchmal", klein ? W < 560 : frei >= 270 && frei < 560); // Tablet und grosser Bildschirm wie bisher
+  document.body.classList.toggle("radioKlein", klein);
+  st.setProperty("--kaminL", L + "px"); st.setProperty("--kaminW", W + "px");
 }
 // Startbildschirm-Extras: Tagesplan unter der Uhr und Nachtmodus (Einstellungen in der App unter „Personal“)
 function planZeigen(text) {
