@@ -255,6 +255,19 @@ public class Start extends MainActivity {
         prefs.edit().putString("apps", a.toString()).apply();
     }
 
+    /** Liste fuers Personal: Leiste, Seite 2, Seite 3 in ihrer gezogenen Reihenfolge, ausgeblendete Apps unten nach dem Alphabet */
+    private void ordnen() {
+        final java.text.Collator abc = java.text.Collator.getInstance(java.util.Locale.GERMAN);
+        abc.setStrength(java.text.Collator.SECONDARY);
+        List<Eintrag> vorher = new ArrayList<>(liste);
+        java.util.Collections.sort(liste, (x, y) -> {
+            int a = rang(x.ort), b = rang(y.ort);
+            if (a != b) return a - b;
+            return a == 3 ? abc.compare(x.name, y.name) : 0; // stabil: gezogene Reihenfolge bleibt
+        });
+        if (!vorher.equals(liste)) speichern();
+    }
+    private static int rang(String ort) { return ort.equals("s1") ? 0 : ort.equals("s2") ? 1 : ort.equals("s3") ? 2 : 3; }
     private int anzahl(String ort) { int n = 0; for (Eintrag e : liste) if (e.ort.equals(ort)) n++; return n; }
 
     /** Installierte Apps mit der gespeicherten Liste abgleichen: neue kommen (falls erlaubt) auf Seite 2, geloeschte verschwinden. */
@@ -489,6 +502,7 @@ public class Start extends MainActivity {
         l.addView(ueberschrift("Apps für die Bewohner: Leiste " + anzahl("s1") + " von " + MAX1 + ", Seite 2 " + anzahl("s2") + " von " + max2() + ", Seite 3 " + anzahl("s3") + " von " + max2() + ". Name frei wählbar."));
         l.addView(text("Reihenfolge ändern: das Zeichen ≡ rechts festhalten und die App nach oben oder unten ziehen."));
         zeilen.clear();
+        ordnen();
         for (int i = 0; i < liste.size(); i++) { View z = appZeile(i); zeilen.add(z); l.addView(z); }
 
         l.addView(ueberschrift("Weiteres"));
