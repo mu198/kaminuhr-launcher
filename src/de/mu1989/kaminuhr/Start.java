@@ -236,6 +236,8 @@ public class Start extends MainActivity {
         personal.setVisibility(an ? View.GONE : View.VISIBLE);
     }
 
+    /** Handy-Breite: weniger als 520 dp (z. B. Huawei Mate 20 lite hochkant mit 360 dp) */
+    private boolean schmal() { android.util.DisplayMetrics m = getResources().getDisplayMetrics(); return m.widthPixels / m.density < 520; }
     private int dp(float d) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, d, getResources().getDisplayMetrics()); }
 
     // ---------- Apps und Einstellungen ----------
@@ -330,28 +332,32 @@ public class Start extends MainActivity {
         String ort = "s" + nr;
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(0xE6140C08); // Kamin schimmert durch
+        l.setBackgroundColor(0xF2140C08); // Kamin schimmert nur noch leicht durch
         int r = (int) (px * .04f);
         l.setPadding(r, r, r, r);
         l.setClickable(true);
         l.addView(titel(anzahl("s3") > 0 ? "Weitere Apps · Seite " + nr : "Weitere Apps"), new LinearLayout.LayoutParams(-1, -2));
         Raster g = new Raster(this);
         int breite = getResources().getDisplayMetrics().widthPixels;
-        g.spalten = Math.max(3, Math.min(8, breite / dp(150))); g.abstand = dp(12); g.zelle = dp(118);
+        g.spalten = Math.max(3, Math.min(8, breite / dp(150))); g.abstand = dp(12);
+        g.zelle = Math.min(dp(118), (breite - 2 * r - (g.spalten - 1) * g.abstand) / g.spalten);
         g.setPadding(0, dp(24), 0, dp(24));
         for (Eintrag e : liste) if (e.ort.equals(ort) && g.getChildCount() < max2()) g.addView(appSymbol(e.name, symbol(e), v -> { zeige(seite2, false); oeffnen(e); }));
         l.addView(g, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout unten2 = new LinearLayout(this); unten2.setGravity(Gravity.CENTER);
+        final boolean eng = schmal(); if (eng) unten2.setOrientation(LinearLayout.VERTICAL); // Handy: Knoepfe untereinander
         if (nr == 3 && anzahl("s2") > 0) { Button b = knopf("‹ Seite 2", false); b.setOnClickListener(v -> seite2Zeigen(2)); unten2.addView(b); }
         Button z = knopf("Zurück zum Kamin", true);
         z.setOnClickListener(v -> zeige(seite2, false));
-        LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(-2, -2); zp.leftMargin = dp(16); zp.rightMargin = dp(16);
+        LinearLayout.LayoutParams zp = eng ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
+        if (eng) zp.topMargin = dp(6); else { zp.leftMargin = dp(16); zp.rightMargin = dp(16); }
         unten2.addView(z, zp);
         if (nr == 2 && anzahl("s3") > 0) { Button b = knopf("Seite 3 ›", false); b.setOnClickListener(v -> seite2Zeigen(3)); unten2.addView(b); }
         // gut sichtbarer Zugang fuer das Personal (fragt die PIN ab)
         Button pers = knopf(updateDa ? "Personal · Update" : "Personal", false);
         pers.setOnClickListener(v -> { zeige(seite2, false); personalOeffnen(); });
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.leftMargin = dp(40);
+        LinearLayout.LayoutParams pp = eng ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
+        if (eng) pp.topMargin = dp(6); else pp.leftMargin = dp(40);
         unten2.addView(pers, pp);
         l.addView(unten2, new LinearLayout.LayoutParams(-1, -2));
         seite2 = l;
@@ -413,8 +419,11 @@ public class Start extends MainActivity {
             ab.setOnClickListener(v -> zeige(pin, false));
             LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2); ap.topMargin = (int) (px * .03f);
             l.addView(ab, ap);
-            pin = l;
-            wurzel.addView(l, new FrameLayout.LayoutParams(-1, -1));
+            android.widget.ScrollView sv = new android.widget.ScrollView(this); sv.setFillViewport(true);
+            sv.setBackgroundColor(0xF5140C08); sv.setClickable(true);
+            sv.addView(l, new FrameLayout.LayoutParams(-1, -2));
+            pin = sv;
+            wurzel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         }
         eingabe = ""; punkteZeigen(); pinHinweis.setText("");
         zeige(pin, true);
@@ -592,11 +601,12 @@ public class Start extends MainActivity {
         CheckBox nm = schalter("Nachtmodus: abends gedimmt und leiser", "nacht");
         l.addView(nm);
         LinearLayout nb = new LinearLayout(this); nb.setGravity(Gravity.CENTER_VERTICAL); nb.setPadding(dp(32), 0, 0, dp(8));
+        final boolean nbEng = schmal(); if (nbEng) { nb.setOrientation(LinearLayout.VERTICAL); nb.setGravity(Gravity.START); }
         Runnable neu = () -> { warNacht = !istNacht(); haupt.removeCallbacks(ticker); haupt.post(ticker); };
         nb.addView(wahl("Von ", " Uhr", "nachtVon", new int[] { 18, 19, 20, 21, 22, 23 }, 21, neu));
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.leftMargin = dp(12);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); if (nbEng) np.topMargin = dp(6); else np.leftMargin = dp(12);
         nb.addView(wahl("bis ", " Uhr", "nachtBis", new int[] { 5, 6, 7, 8, 9 }, 7, neu), np);
-        LinearLayout.LayoutParams np2 = new LinearLayout.LayoutParams(-2, -2); np2.leftMargin = dp(12);
+        LinearLayout.LayoutParams np2 = new LinearLayout.LayoutParams(-2, -2); if (nbEng) np2.topMargin = dp(6); else np2.leftMargin = dp(12);
         nb.addView(wahl("Lautstärke höchstens ", " %", "nachtLaut", new int[] { 10, 20, 30, 40, 50 }, 30, null), np2);
         nb.setVisibility(nm.isChecked() ? View.VISIBLE : View.GONE);
         l.addView(nb);
@@ -609,8 +619,12 @@ public class Start extends MainActivity {
         Eintrag e = liste.get(i);
         LinearLayout z = zeile();
         if (e.ort.equals("aus")) z.setAlpha(.6f);
+        // Handy: oben Symbol, Name und Griff, darunter der Ort-Knopf in voller Breite
+        final boolean eng = schmal();
+        LinearLayout reihe = z;
+        if (eng) { z.setOrientation(LinearLayout.VERTICAL); reihe = new LinearLayout(this); reihe.setGravity(Gravity.CENTER_VERTICAL); z.addView(reihe, new LinearLayout.LayoutParams(-1, -2)); }
         ImageView iv = new ImageView(this); iv.setImageDrawable(symbol(e));
-        z.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        reihe.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout mitte = new LinearLayout(this); mitte.setOrientation(LinearLayout.VERTICAL);
         EditText name = new EditText(this);
         name.setText(e.name); name.setSingleLine(true); name.setTextColor(0xFFFFF3E2); name.setTextSize(18);
@@ -623,7 +637,7 @@ public class Start extends MainActivity {
         TextView h = text("App: " + herkunft(e)); h.setTextSize(13);
         mitte.addView(h);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, -2, 1); mp.leftMargin = dp(12); mp.rightMargin = dp(12);
-        z.addView(mitte, mp);
+        reihe.addView(mitte, mp);
         Button ort = knopf(e.ort.equals("s1") ? "Leiste (Kamin)" : e.ort.equals("s2") ? "Seite 2" : e.ort.equals("s3") ? "Seite 3" : "Ausgeblendet", false);
         ort.setOnClickListener(v -> {
             String[] folge = { "s1", "s2", "s3", "aus" };
@@ -636,14 +650,15 @@ public class Start extends MainActivity {
             }
             speichern(); einstellungenBauen();
         });
-        z.addView(ort, new LinearLayout.LayoutParams(dp(170), -2));
+        if (!eng) reihe.addView(ort, new LinearLayout.LayoutParams(dp(170), -2));
         // Griff zum Verschieben: festhalten und nach oben oder unten ziehen
         TextView griff = new TextView(this);
         griff.setText("≡"); griff.setTextColor(CREME); griff.setTextSize(34); griff.setGravity(Gravity.CENTER);
         griff.setContentDescription("Zum Verschieben festhalten und ziehen");
         griff.setOnTouchListener((v, ev) -> ziehen(i, z, ev));
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(56), dp(56)); gp.leftMargin = dp(8);
-        z.addView(griff, gp);
+        reihe.addView(griff, gp);
+        if (eng) { LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2); op.topMargin = dp(4); z.addView(ort, op); }
         return z;
     }
 

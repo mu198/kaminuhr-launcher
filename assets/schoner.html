@@ -2332,7 +2332,7 @@ function radioAnKamin() {
   if (frei >= 270) { L = rand; W = frei; } else { L = Math.round(r.left); W = Math.round(r.width); }
   const klein = innerHeight < 480; // Handy im Querformat: zweizeilig, kleinere Knoepfe, nicht schmaler als die Knoepfe
   if (klein && W < 300) { L = Math.max(8, Math.round(r.left + r.width / 2 - 150)); W = Math.min(300, innerWidth - 16); }
-  document.body.classList.toggle("radioSchmal", klein ? W < 560 : frei >= 270 && frei < 560); // Tablet und grosser Bildschirm wie bisher
+  document.body.classList.toggle("radioSchmal", klein ? W < 560 : frei >= 270 ? frei < 560 : W < 480); // Tablet und grosser Bildschirm wie bisher, Handy hochkant zweizeilig
   document.body.classList.toggle("radioKlein", klein);
   st.setProperty("--kaminL", L + "px"); st.setProperty("--kaminW", W + "px");
 }
