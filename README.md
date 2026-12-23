@@ -15,6 +15,7 @@ Ein ruhiger Startbildschirm (Launcher) für Android-Tablets in Senioreneinrichtu
   - **Fotoschau**: Wenn niemand den Bildschirm benutzt, laufen Familienfotos aus einem Nextcloud-Freigabelink (wird alle 6 Stunden aufgefrischt)
   - **Tagesplan**: unter der Uhr der nächste Termin, z. B. „Ab 15:30 Uhr: Vesper“. Eine Zeile je Termin, auch mit Wochentagen („Mo-Fr 10:00 Beschäftigungsrunde“). „ab“ und „gegen“ aus dem Plan bleiben in der Anzeige stehen.
   - **Nachtmodus**: abends gedimmt und höchstens 30 % Lautstärke (Zeiten und Lautstärke einstellbar)
+- Läuft auf dem 32-Zoll-Bildschirm, dem Tablet und auch auf dem Handy, hochkant wie quer. Auf schmalen Bildschirmen stehen die Knöpfe auf Seite 2 untereinander, jede App in den Einstellungen ist zweizeilig, und das Radio zeigt im Hochformat oben den Sender und darunter die Knöpfe.
 - Ruhig: keine Töne, kein Blinken, nichts springt auf, alles blendet sanft ein
 
 Die Kaminuhr selbst (normale App, Bildschirmschoner, Live-Hintergrund) bleibt eine eigene App. Kaminuhr, Kaminuhr Heim und Kaminuhr Launcher lassen sich nebeneinander installieren.
