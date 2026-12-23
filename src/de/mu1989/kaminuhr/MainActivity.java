@@ -1,10 +1,7 @@
 package de.mu1989.kaminuhr;
 
 import android.app.Activity;
-import android.app.WallpaperManager;
 import android.media.AudioManager;
-import android.app.admin.DevicePolicyManager;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.webkit.JavascriptInterface;
 import android.os.Build;
@@ -39,31 +36,7 @@ public class MainActivity extends Activity {
                 am.adjustStreamVolume(AudioManager.STREAM_MUSIC, richtung > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
                 return lautstaerke();
             }
-            // Bildschirm sperren (Musik laeuft weiter); braucht einmalig die Geraeteadministrator-Freigabe „Bildschirm sperren“
-            @JavascriptInterface public void sperren() {
-                runOnUiThread(() -> {
-                    DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
-                    ComponentName adm = new ComponentName(MainActivity.this, KaminAdmin.class);
-                    if (dpm.isAdminActive(adm)) dpm.lockNow();
-                    else {
-                        Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
-                        i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adm);
-                        i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Damit der Knopf „Sperren“ den Bildschirm ausschalten kann. Die Kaminuhr darf damit nur sperren, sonst nichts.");
-                        startActivity(i);
-                    }
-                });
-            }
-            @JavascriptInterface public void hintergrundSetzen() {
-                runOnUiThread(() -> {
-                    try {
-                        Intent i = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
-                        i.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(MainActivity.this, KaminHintergrund.class));
-                        startActivity(i);
-                    } catch (Exception e) {
-                        try { startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); } catch (Exception e2) { }
-                    }
-                });
-            }
+            // Sperren und Live-Hintergrund gibt es nur in der Kaminuhr, nicht im Launcher
         }, "KaminSystem");
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void spielen(String liste, int nr) {

@@ -2198,6 +2198,7 @@ function updateVerfuegbar(v) {
   if (!document.getElementById("ortDialog").hidden) document.getElementById("ortListe").textContent = "Version " + v + " ist verfügbar. Unten rechts auf den gelben Knopf tippen.";
 }
 document.getElementById("updateHinweis").addEventListener("click", () => { if (updateNeu && window.KaminUpdate) KaminUpdate.installieren(); });
+document.getElementById("ortHintergrund").hidden = !(window.KaminSystem && KaminSystem.hintergrundSetzen); // nur in der Kaminuhr
 document.getElementById("ortHintergrund").addEventListener("click", () => { document.getElementById("ortDialog").hidden = true; window.KaminSystem && KaminSystem.hintergrundSetzen(); });
 document.getElementById("ortZu").addEventListener("click", () => { document.getElementById("ortDialog").hidden = true; });
 async function ortSuchen() {
