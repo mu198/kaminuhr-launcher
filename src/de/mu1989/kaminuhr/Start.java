@@ -99,6 +99,8 @@ public class Start extends MainActivity {
         prefs = getSharedPreferences("start", MODE_PRIVATE);
         super.onCreate(b);
         web.addJavascriptInterface(new Object() {
+            /** Heutige Gerichte, eins je Zeile, leer wenn ausgeschaltet oder nichts eingetragen. */
+            @JavascriptInterface public String speiseplan() { return prefs.getBoolean("speise", false) ? gerichte(tag(0)) : ""; }
             @JavascriptInterface public void vollbild(boolean an) { haupt.post(() -> vollbildSetzen(an)); }
             /** Tagesplan des Heims (Zeilen „12:00 Mittagessen“), leer wenn ausgeschaltet. */
             @JavascriptInterface public String tagesplan() { return prefs.getBoolean("plan", false) ? prefs.getString("planText", "") : ""; }
@@ -212,7 +214,8 @@ public class Start extends MainActivity {
                 }
                 if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null);
             }
-            if (kacheln != null) kacheln.setAlpha(n ? .6f : 1f);
+            // nur solange die Leiste zu sehen ist, sonst holt der Minutentakt die ausgeblendete Leiste zurueck
+            if (kacheln != null && !leistenWeg) kacheln.setAlpha(leistenDeckkraft());
             if (fotos != null && prefs.getBoolean("fotos", false)) fotos.auffrischen(prefs.getString("fotoLink", ""), null);
             haupt.postDelayed(this, 60000);
         }
@@ -552,6 +555,57 @@ public class Start extends MainActivity {
         return b;
     }
 
+    // ---- Speiseplan: je Tag ein oder zwei Gerichte, gespeichert unter speise.<Datum>.<1|2> ----
+    static final int SPEISE_TAGE = 14;
+    /** Heute plus so viele Tage. */
+    private static java.util.Date tag(int plus) { java.util.Calendar c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.DAY_OF_MONTH, plus); return c.getTime(); }
+    private static String speiseKey(java.util.Date tag) { return "speise." + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(tag); }
+    private static String speiseKey(java.util.Date tag, int nr) { return speiseKey(tag) + "." + nr; }
+    private String gerichte(java.util.Date tag) {
+        String a = prefs.getString(speiseKey(tag, 1), ""), b = prefs.getString(speiseKey(tag, 2), "");
+        return a.isEmpty() ? b : b.isEmpty() ? a : a + "\n" + b;
+    }
+    /** Eintraege vergangener Tage loeschen. */
+    private void speisenAufraeumen() {
+        String heute = speiseKey(tag(0));
+        SharedPreferences.Editor ed = prefs.edit();
+        for (String k : prefs.getAll().keySet()) if (k.startsWith("speise.") && k.compareTo(heute) < 0) ed.remove(k);
+        ed.apply();
+    }
+    private void extrasNeu() { if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null); }
+
+    private void speiseplanEinstellungen(LinearLayout l) {
+        CheckBox an = schalter("Speiseplan unter der Uhr (täglich ein oder zwei Gerichte)", "speise");
+        l.addView(an);
+        LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(32), 0, 0, dp(8));
+        b.addView(text("Für heute und die nächsten 13 Tage. Gibt es nur ein Gericht, bleibt das zweite Feld leer. Zu sehen ist das Essen des Tages bis 14 Uhr, vergangene Tage verschwinden von selbst."));
+        speisenAufraeumen();
+        java.text.SimpleDateFormat form = new java.text.SimpleDateFormat("EEEE, d. MMMM", java.util.Locale.GERMAN);
+        for (int i = 0; i < SPEISE_TAGE; i++) {
+            java.util.Date tag = tag(i);
+            TextView kopf = text((i == 0 ? "Heute, " : i == 1 ? "Morgen, " : "") + form.format(tag));
+            kopf.setPadding(0, dp(12), 0, 0);
+            b.addView(kopf);
+            LinearLayout z = new LinearLayout(this);
+            boolean eng = schmal(); if (eng) z.setOrientation(LinearLayout.VERTICAL);
+            for (int nr = 1; nr <= 2; nr++) {
+                String key = speiseKey(tag, nr);
+                EditText f = feld(prefs.getString(key, ""), nr == 1 ? "Gericht 1" : "Gericht 2 (falls vorhanden)", false);
+                f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                f.addTextChangedListener(new TextWatcher() {
+                    public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+                    public void onTextChanged(CharSequence a, int b, int c, int d) { }
+                    public void afterTextChanged(Editable e) { prefs.edit().putString(key, e.toString().trim()).apply(); weckerEinst(); extrasNeu(); }
+                });
+                z.addView(f, eng ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            b.addView(z);
+        }
+        b.setVisibility(an.isChecked() ? View.VISIBLE : View.GONE);
+        l.addView(b);
+        an.setOnCheckedChangeListener((c, ja) -> { prefs.edit().putBoolean("speise", ja).apply(); b.setVisibility(ja ? View.VISIBLE : View.GONE); extrasNeu(); });
+    }
+
     private void extrasEinstellungen(LinearLayout l) {
         l.addView(ueberschrift("Extras (jedes einzeln abschaltbar)"));
 
@@ -610,6 +664,8 @@ public class Start extends MainActivity {
         tb.setVisibility(tp.isChecked() ? View.VISIBLE : View.GONE);
         l.addView(tb);
         tp.setOnCheckedChangeListener((b, an) -> { prefs.edit().putBoolean("plan", an).apply(); tb.setVisibility(an ? View.VISIBLE : View.GONE); if (web != null) web.evaluateJavascript("try{startExtras()}catch(e){}", null); });
+
+        speiseplanEinstellungen(l);
 
         // Nachtmodus
         CheckBox nm = schalter("Nachtmodus: abends gedimmt und leiser", "nacht");
@@ -817,11 +873,14 @@ public class Start extends MainActivity {
         for (View v : new View[] { unten, personal }) if (v != null) v.animate().alpha(0f).setDuration(1600).start();
         if (web != null) web.evaluateJavascript("try{document.body.classList.add('leistenWeg')}catch(e){}", null);
     }
+    /** Deckkraft der sichtbaren App-Leiste: im Nachtmodus gedimmt. */
+    private float leistenDeckkraft() { return istNacht() ? .6f : 1f; }
     private void leistenZeigen() {
         haupt.removeCallbacks(leistenAus);
         if (leistenWeg) {
             leistenWeg = false;
-            for (View v : new View[] { unten, personal }) if (v != null) v.animate().alpha(1f).setDuration(500).start();
+            if (unten != null) unten.animate().alpha(leistenDeckkraft()).setDuration(500).start();
+            if (personal != null) personal.animate().alpha(1f).setDuration(500).start();
             if (web != null) web.evaluateJavascript("try{document.body.classList.remove('leistenWeg')}catch(e){}", null);
         }
         if (prefs.getBoolean("ausblenden", true)) haupt.postDelayed(leistenAus, RUHE);

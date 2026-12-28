@@ -30,6 +30,15 @@
   .uhr .anlass:empty { display: none; }
   .uhr .plan { font-size: 3.2vh; font-weight: 600; margin-top: .8vh; color: #ffd9a6; }
   .uhr .plan:empty { display: none; }
+  /* Speiseplan: quer in einer Zeile, hochkant jedes Gericht in eigener Zeile */
+  .uhr .speise { font-size: 2.8vh; font-weight: 600; margin-top: .6vh; color: #ffd9a6; }
+  .uhr .speise:empty { display: none; }
+  .uhr .speise span + span::before { content: " · "; }
+  @media (orientation: portrait) {
+    .uhr .speise { font-size: min(2.8vh, 5vw); line-height: 1.3; }
+    .uhr .speise span { display: block; }
+    .uhr .speise span + span::before { content: none; }
+  }
   /* Nachtmodus (Startbildschirm): Szene gedimmt, Bedienung bleibt erreichbar */
   body.start.nacht::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.5); pointer-events: none; z-index: 4; }
   .temp { position: absolute; right: 3vw; top: 4vh; z-index: 3; text-align: right; color: #fff8ec; text-shadow: 0 2px 12px rgba(0,0,0,.55), 0 0 3px rgba(0,0,0,.4); }
@@ -225,7 +234,7 @@
 <div class="raum">
   <div class="fenster"><canvas id="schnee"></canvas></div>
   <div class="temp" id="temp"><div class="grad" id="grad"></div><div class="lage" id="lage"></div></div>
-  <div class="uhr"><div class="zeit" id="zeit">--:--</div><div class="tageszeit" id="tageszeit"></div><div class="datum" id="datum"></div><div class="datum anlass" id="anlass"></div><div class="plan" id="plan"></div><div class="info" id="wetter"></div><div class="info k100" id="regel"></div><div class="info k100" id="k100"></div></div>
+  <div class="uhr"><div class="zeit" id="zeit">--:--</div><div class="tageszeit" id="tageszeit"></div><div class="datum" id="datum"></div><div class="datum anlass" id="anlass"></div><div class="plan" id="plan"></div><div class="speise" id="speise"></div><div class="info" id="wetter"></div><div class="info k100" id="regel"></div><div class="info k100" id="k100"></div></div>
   <div class="boden-glanz"></div>
 
   <svg class="baum" viewBox="0 0 400 760" preserveAspectRatio="xMidYMax meet" id="baum">
@@ -2366,9 +2375,18 @@ function planZeigen(text) {
   const gross = w => w[0].toUpperCase() + w.slice(1);
   el.textContent = laufend ? "Jetzt: " + laufend.was : naechster ? gross(naechster.wort) + " " + naechster.zeit + " Uhr: " + naechster.was : t.length ? "Morgen " + t[0].wort + " " + t[0].zeit + " Uhr: " + t[0].was : "";
 }
+/** Speiseplan: ein oder zwei Gerichte von heute (eins je Zeile), nach dem Mittag (14 Uhr) ausgeblendet. */
+function speiseZeigen(text) {
+  const el = document.getElementById("speise"); if (!el) return;
+  const g = String(text || "").split("\n").map(z => z.trim()).filter(Boolean);
+  const zeilen = !g.length || new Date().getHours() >= 14 ? [] : g.length === 1 ? ["Heute Mittag: " + g[0]] : g.map((x, i) => "Menü " + (i + 1) + ": " + x);
+  if (el.dataset.stand === zeilen.join("\n")) return;
+  el.dataset.stand = zeilen.join("\n");
+  el.replaceChildren(...zeilen.map(z => { const s = document.createElement("span"); s.textContent = z; return s; }));
+}
 function startExtras() {
   if (!START || !window.KaminStart || !KaminStart.tagesplan) return;
-  try { planZeigen(KaminStart.tagesplan()); document.body.classList.toggle("nacht", !!KaminStart.nacht()); } catch (e) {}
+  try { planZeigen(KaminStart.tagesplan()); if (KaminStart.speiseplan) speiseZeigen(KaminStart.speiseplan()); document.body.classList.toggle("nacht", !!KaminStart.nacht()); } catch (e) {}
 }
 if (START) { startExtras(); setInterval(startExtras, 30000); }
 if (START) { window.addEventListener("resize", radioAnKamin); if (window.ResizeObserver) new ResizeObserver(radioAnKamin).observe(document.querySelector(".kamin")); }
